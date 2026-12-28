@@ -60,14 +60,14 @@ fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
 const characterFile = seed => path.join(folder, seed.slice(4) + '.json');
 const characters = {
   get(seed) { return JSON.parse(fs.readFileSync(characterFile(seed), 'utf8')); },
-  put(seed, data) { write(characterFile(seed), JSON.stringify(data)); },
+  put(seed, json) { write(characterFile(seed), json); },
 };
 // Bản sao tải từ cloud chứa cả các kiếp; không thay thế tiến trình mới hơn đã có trên host.
 if (world.characters) {
   for (const { birth, hosted, dead } of Object.values(world.records)) if (hosted && !dead && !fs.existsSync(characterFile(birth.seed))) {
     const data = world.characters[birth.seed];
     if (data?.run?.seed !== birth.seed) throw Error('Thiếu nhân vật trong bản sao cloud.');
-    characters.put(birth.seed, data);
+    characters.put(birth.seed, JSON.stringify(data));
   }
   delete world.characters;
   save();
@@ -98,7 +98,7 @@ const server = new WebSocketServer({
   server: listener, maxPayload: maxPacket,
   // Nén các bản lưu lớn, không giữ từ điển giữa các gói và không nén lệnh nhỏ.
   perMessageDeflate: {
-    threshold: 4096, zlibDeflateOptions: { level: 1 },
+    threshold: 1024, zlibDeflateOptions: { level: 1 },
     serverNoContextTakeover: true, clientNoContextTakeover: true,
   },
   verifyClient: ({ origin }) => originOK(origin),

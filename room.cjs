@@ -1,4 +1,4 @@
-const { ranking, snapshot } = require('./ranking.cjs');
+const { ranking, snapshot, sameProfile } = require('./ranking.cjs');
 const createParty = require('./party.cjs');
 const createTrade = require('./trade.cjs');
 const { accounts, validAccounts, loginKey, rememberDevice } = require('./accounts.cjs');
@@ -37,6 +37,11 @@ function validWorld(w) {
       (record.rebirths === undefined || Number.isSafeInteger(record.rebirths) && record.rebirths >= 0 && record.rebirths <= (record.deaths ?? 0)) &&
       (record.dead === undefined || record.dead === true && record.deaths > (record.rebirths ?? 0)) &&
       (record.hosted === undefined || record.hosted === true) && snapshot(record.profile, text, site) && snapshot(record.first, text, site)) && createTrade.validTrades(w.trades, w.records);
+}
+// Dùng cùng JSON của run và meta cho ổ đĩa và WebSocket. Chỉ ghép hai đối tượng do máy chủ mã hóa.
+function withFields(base, fields) {
+  const extra = JSON.stringify(fields);
+  return extra === '{}' ? base : base.slice(0,-1) + ',' + extra.slice(1);
 }
 function room({ world, save, chatOptions, characters, engine }) {
   const capacity = 50, period = 30 * 60 * 1000;
@@ -80,13 +85,13 @@ function room({ world, save, chatOptions, characters, engine }) {
     },100);
   }
   function note(line) { broadcast({type:'line',line}); }
-  function locate(slot) {
+  function locate(slot, explorer) {
     if (sites.has(slot) || world.sites.length >= 10000) return;
     sites.add(slot);
     world.sites.push(slot);
     save();
     for (const ws of players.keys()) {
-      if (players.get(ws).slot === slot) continue;
+      if (ws === explorer || players.get(ws).slot === slot) continue;
       const game = gameOf(ws), before = game.state.run;
       engine.sync(game,world);
       const after = game.state.run;
@@ -110,8 +115,9 @@ function room({ world, save, chatOptions, characters, engine }) {
       save();
       broadcast({type:'calendar',event:world.event,eventAt:world.eventAt,now});
       for (const ws of players.keys()) {
-        engine.sync(gameOf(ws),world);
-        publish(ws);
+        const game = gameOf(ws), before = game.state.run;
+        engine.sync(game,world);
+        if (game.state.run !== before) publish(ws);
       }
     }
     if (players.size) clockTimer = setTimeout(calendar,Math.max(1,world.eventAt-now));
@@ -120,15 +126,24 @@ function room({ world, save, chatOptions, characters, engine }) {
     const {run,meta,summary,realmSummary,realmOpportunityNotice,error} = game.state;
     return {run,meta,summary,realmSummary,realmOpportunityNotice,error};
   }
-  function store(ws,game,p) {
+  function store(ws,game,p,loaded) {
     const {run,meta} = game.state;
-    try { characters.put(run.seed,{run,meta,profile:p}); }
-    catch (error) {
+    try {
+      const base = JSON.stringify({run,meta});
+      if (loaded?.run !== run || loaded.meta !== meta || !sameProfile(loaded.profile,p)) {
+        characters.put(run.seed,withFields(base,{profile:p}));
+      }
+      return base;
+    } catch (error) {
       console.error('Lỗi ghi nhân vật:',error.message);
       ws.close(4011,'Không ghi được nhân vật trên host.');
-      return false;
     }
-    return true;
+  }
+  function sendStored(ws,game,base,seq) {
+    const {summary,realmSummary,realmOpportunityNotice,error} = game.state;
+    const data = withFields(base,{summary,realmSummary,realmOpportunityNotice,error});
+    const header = JSON.stringify({type:'state',seq});
+    send(ws,header.slice(0,-1) + ',"data":' + data + '}');
   }
   function publish(ws,seq) {
     const game = gameOf(ws), r = game.state.run, p = engine.profile(r), me = players.get(ws);
@@ -139,7 +154,8 @@ function room({ world, save, chatOptions, characters, engine }) {
       ws.close(4010,'Kiếp đã kết thúc. Đăng nhập để trùng sinh.');
       return false;
     }
-    if (!store(ws,game,p)) return false;
+    const base = store(ws,game,p);
+    if (!base) return false;
     const old = profileOf(ws);
     board.move(ws,p);
     const moved = me.slot !== p.slot;
@@ -150,7 +166,7 @@ function room({ world, save, chatOptions, characters, engine }) {
       broadcast({type:'boardChanged'});
     }
     if (moved) party.move(ws);
-    send(ws,{type:'state',data:snapshotOf(game),seq});
+    sendStored(ws,game,base,seq);
     return true;
   }
   function prepare(ws,s) {
@@ -164,7 +180,9 @@ function room({ world, save, chatOptions, characters, engine }) {
       delete s.draft;
     } else {
       s.birth = old.birth;
-      data = engine.upgrade(characters.get(old.birth.seed));
+      const loaded = characters.get(old.birth.seed);
+      data = engine.upgrade(loaded);
+      if (data === loaded) s.loaded = loaded;
       const r = data?.run, tag = r?.modData?.dong_tu?.multiplayer;
       if (!r || r.ketThuc || r.seed !== old.birth.seed || tag?.id !== world.id || tag.playerKey !== s.life || r.nhanVat.ten !== old.birth.name) {
         return ws.close(4011,'Bản lưu trên host không khớp. Báo chủ máy kiểm tra nhan-vat-goc.');
@@ -242,18 +260,20 @@ function room({ world, save, chatOptions, characters, engine }) {
     if (s.phase !== 'join' || msg.type !== 'join') return ws.close(4003,'Sai trình tự đăng nhập.');
     calendar();
     const game = gameOf(ws);
-    locate(game.state.run.viTri);
+    locate(game.state.run.viTri,ws);
     engine.activate(game);
     engine.sync(game,world);
     const p = engine.profile(game.state.run);
-    if (!store(ws,game,p)) return;
+    const base = store(ws,game,p,s.loaded);
+    delete s.loaded;
+    if (!base) return;
     delete world.accounts[s.name].draft;
     board.join(ws,s.life,p,s.birth);
     const {name,slot,realm,xp,time} = p, id = ++serial;
     players.set(ws,{id,name,slot,realm,xp,time,ready:false,admin:s.admin});
     const {season,year,spawn,event,eventAt,map,version,veins} = world;
     send(ws,{type:'welcome',id,capacity,now:Date.now(),state:{id:world.id,season,year,spawn,veins,event,eventAt,map,version}});
-    send(ws,{type:'state',data:snapshotOf(game)});
+    sendStored(ws,game,base);
     trade.join(ws);
     party.join(ws);
     send(ws,chat.status());
@@ -280,7 +300,8 @@ function room({ world, save, chatOptions, characters, engine }) {
       engine.sync(game,world);
       if (publish(client)) board.finish(client,done ? profileOf(client) : undefined);
     }
-    save();
+    // Khi tất cả đã xong, board.finish đã ghi cả điểm, lượt và linh mạch.
+    if (board.busy()) save();
     broadcast({type:'round',year:world.year,veins});
     roster();
     note(`Lượt ${world.year} · ${group.map(([,p])=>p.name).join(', ')} cùng nhập định.`);
@@ -314,7 +335,7 @@ function room({ world, save, chatOptions, characters, engine }) {
         }
         engine.act(game,msg.name,msg.args,party.mission(ws));
         if (!game.state.run.ketThuc) {
-          locate(game.state.run.viTri);
+          locate(game.state.run.viTri,ws);
           engine.activate(game);
           engine.sync(game,world);
         }
@@ -327,8 +348,8 @@ function room({ world, save, chatOptions, characters, engine }) {
       case 'party': return party.receive(ws,msg);
       case 'trade': return trade.receive(ws,msg);
       case 'board': {
-        const rows = board.list(msg.category);
-        if (rows) send(ws,{type:'board',category:msg.category,rows});
+        const packet = board.packet(msg.category);
+        if (packet) send(ws,packet);
         return;
       }
       case 'ready':

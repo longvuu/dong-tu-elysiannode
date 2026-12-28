@@ -10,6 +10,11 @@ function snapshot(p, text, site) {
   if (p.power !== undefined && !finite(p.power)) return;
   return { ...Object.fromEntries(fields.map(k => [k, p[k]])), ...(p.power !== undefined && { power: p.power }) };
 }
+function sameProfile(a, b) {
+  if (!a || a.power !== b.power) return false;
+  for (const key of fields) if (a[key] !== b[key]) return false;
+  return true;
+}
 const realm = (a, b) => b.profile.major - a.profile.major || b.profile.stage - a.profile.stage || b.profile.xp - a.profile.xp;
 const categories = new Map([
   ['points', (a, b) => b.points - a.points], ['realm', realm],
@@ -21,9 +26,12 @@ const gameplayMods = mods => mods.split(', ').filter(id => id !== 'chan_dung').j
 function ranking(world, players, save, broadcast) {
   const records = world.records ??= {};
   const connections = new Map();
+  // Tối đa bốn gói, dùng chung cho những người cùng mở một bảng.
+  const packets = new Map();
   let round;
   function update(record, p) {
     const old = record.profile;
+    const flags = record.flags.length;
     const flag = reason => {
       if (!record.flags.includes(reason)) record.flags.push(reason);
     };
@@ -36,11 +44,15 @@ function ranking(world, players, save, broadcast) {
       if (p.difficulty !== old.difficulty) flag('Đổi độ khó trong cùng kiếp');
       if (p.mods !== old.mods && gameplayMods(p.mods) !== gameplayMods(old.mods)) flag('Danh sách mod thay đổi');
     }
+    if (flags === record.flags.length && record.year === world.year && sameProfile(old,p)) return false;
     record.profile = p;
     record.year = world.year;
+    packets.clear();
+    return true;
   }
   function join(ws, key, p, birth) {
     const record = records[key] ??= { no: Object.keys(records).length + 1, points: 0, flags: [], first: p, birth };
+    const existing = record.hosted && !record.dead;
     record.hosted = true;
     if (record.dead) {
       record.birth = birth;
@@ -50,13 +62,14 @@ function ranking(world, players, save, broadcast) {
       delete record.profile;
     }
     connections.set(ws, record);
-    update(record, p);
-    save();
+    packets.clear();
+    if (update(record, p) || !existing) save();
   }
   function death(key, seed, p) {
     const record = records[key];
     if (!record || record.dead || record.birth.seed !== seed) return false;
     if (p?.name === record.profile.name && p.gender === record.profile.gender) update(record, p);
+    packets.clear();
     record.dead = true;
     record.deaths = (record.deaths ?? 0) + 1;
     if (record.party) record.party.amount = 0;
@@ -66,9 +79,11 @@ function ranking(world, players, save, broadcast) {
     broadcast({ type: 'boardChanged' });
     return true;
   }
-  function list(category) {
+  function packet(category) {
     const compare = categories.get(category);
     if (!compare) return;
+    const cached = packets.get(category);
+    if (cached) return cached;
     const online = new Set(connections.values());
     const rows = Object.values(records).sort((a, b) => compare(a, b) || realm(a, b) || a.no - b.no);
     const entries = [];
@@ -78,7 +93,9 @@ function ranking(world, players, save, broadcast) {
         entries.push({ ...visible, rank: i + 1, online: online.has(row) });
       }
     }
-    return entries;
+    const data = JSON.stringify({type:'board',category,rows:entries});
+    packets.set(category,data);
+    return data;
   }
   function settle() {
     if (!round) return;
@@ -86,6 +103,7 @@ function ranking(world, players, save, broadcast) {
     const eligible = round.done.filter(record => !record.flags.length);
     if (eligible.length >= 2) for (const record of eligible) record.points++;
     round = undefined;
+    packets.clear();
     save();
     broadcast({ type: 'boardChanged' });
   }
@@ -100,28 +118,29 @@ function ranking(world, players, save, broadcast) {
     round.waiting.delete(ws);
     if (p) {
       const record = connections.get(ws);
-      update(record, p);
       const elapsed = p.time - before.time;
       const aged = p.age - before.age;
       if (Math.abs(elapsed - 1) < 0.001 && Math.abs(aged - 1) < 0.001 && p.slot === before.slot && !record.flags.length) {
         round.done.push(record);
       } else if (Math.abs(elapsed - 1) >= 0.001 || Math.abs(aged - 1) >= 0.001) {
         const reason = 'Chênh lệch tuổi hoặc năm sau khai trận';
-        if (!record.flags.includes(reason)) record.flags.push(reason);
+        if (!record.flags.includes(reason)) {
+          record.flags.push(reason);
+          packets.clear();
+        }
       }
     }
     if (!round.waiting.size) settle();
   }
   return {
-    join, death, list, begin, finish,
+    join, death, packet, begin, finish,
     busy: () => !!round,
     move(ws, p) {
       const record = connections.get(ws);
       const before = record.flags.length;
-      update(record, p);
-      save(record.flags.length === before);
+      if (update(record, p)) save(record.flags.length === before);
     },
-    leave(ws) { finish(ws); connections.delete(ws); },
+    leave(ws) { finish(ws); connections.delete(ws); packets.clear(); },
   };
 }
-module.exports = { ranking, snapshot };
+module.exports = { ranking, snapshot, sameProfile };
