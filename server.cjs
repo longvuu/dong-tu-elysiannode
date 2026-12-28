@@ -95,7 +95,12 @@ const listener = tls ? require('node:https').createServer({
 }) : require('node:http').createServer();
 listener.on('request', (_, res) => { res.writeHead(426); res.end('Dong Tu WebSocket'); });
 const server = new WebSocketServer({
-  server: listener, maxPayload: maxPacket, perMessageDeflate: false,
+  server: listener, maxPayload: maxPacket,
+  // Nén các bản lưu lớn, không giữ từ điển giữa các gói và không nén lệnh nhỏ.
+  perMessageDeflate: {
+    threshold: 4096, zlibDeflateOptions: { level: 1 },
+    serverNoContextTakeover: true, clientNoContextTakeover: true,
+  },
   verifyClient: ({ origin }) => originOK(origin),
 });
 server.on('listening', () => {

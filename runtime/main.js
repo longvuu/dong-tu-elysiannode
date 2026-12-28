@@ -5,7 +5,7 @@ import { allowedMod, commands, contextActions } from './commands.js';
 let tt, mission, drafting;
 (window.tuTienMods ??= []).push({
   id: 'dong_tu',
-  name: 'Đồng Tu · Bản đồ gốc', version: '3.5.7', author: 'longvuu',
+  name: 'Đồng Tu · Bản đồ gốc', version: '3.5.8', author: 'longvuu',
   boot(api, mod) {
     tt = api;
     mission = missionCombat(api, mod);
@@ -109,32 +109,45 @@ export function cultivate(game, level) {
 export function sync(game, world) {
   const r = game.state.run, marker = r.modData.dong_tu.multiplayer;
   if (r.ketThuc || r.tran || r.active || r.realmTrip || marker.eventAt === world.eventAt && marker.sites === world.sites.length) return;
+  const fog = core('world/suong');
+  function reveal(run,slot) {
+    const { x, y } = game.env.world.slot(slot);
+    if (!fog.daMo(run,x,y)) {
+      if (run.vungDaMo === r.vungDaMo) run.vungDaMo = r.vungDaMo.slice();
+      fog.moSuong(run,x,y,22,'rumor');
+    }
+  }
+  function revealSites(run) {
+    for (let i = marker.sites || 0; i < world.sites.length; i++) reveal(run,world.sites[i]);
+    run.modData.dong_tu.multiplayer.sites = world.sites.length;
+  }
+  // Mở đất chung không phải lượt chơi: chỉ thay vùng sáng và mốc đã nhận, giữ nguyên hội thoại và thông báo.
+  if (marker.eventAt === world.eventAt) {
+    const multiplayer = { ...marker };
+    const dong_tu = { ...r.modData.dong_tu, multiplayer };
+    const run = { ...r, modData: { ...r.modData, dong_tu } };
+    revealSites(run);
+    game.store.setState({run});
+    return;
+  }
   game.act(ctx => {
-    const { run, world: map } = ctx, old = run.modData.dong_tu.multiplayer;
-    const fog = core('world/suong');
-    function reveal(slot) {
-      const { x, y } = map.slot(slot);
-      if (!fog.daMo(run,x,y)) fog.moSuong(run,x,y,22,'rumor');
+    const { run } = ctx, old = run.modData.dong_tu.multiplayer;
+    revealSites(run);
+    const active = run.theGioi.dangDien;
+    if (old.created) {
+      const i = active.findIndex(e => e.id === old.event && e.slot === old.slot && e.tuNam === old.start && e.denNam === old.end);
+      if (i >= 0) active.splice(i,1);
     }
-    for (let i = old.sites || 0; i < world.sites.length; i++) reveal(world.sites[i]);
-    old.sites = world.sites.length;
-    if (old.eventAt !== world.eventAt) {
-      const active = run.theGioi.dangDien;
-      if (old.created) {
-        const i = active.findIndex(e => e.id === old.event && e.slot === old.slot && e.tuNam === old.start && e.denNam === old.end);
-        if (i >= 0) active.splice(i,1);
-      }
-      const { id, slot } = world.event;
-      const def = ctx.content.theCuc.get(id), affairs = core('world/the_gioi');
-      Object.assign(old,{eventAt:world.eventAt,event:id,slot,created:false});
-      if (!active.some(e => e.id === id && e.slot === slot) && affairs.trongPhamVi(ctx,def,slot)) {
-        // Lượt này đóng theo giờ máy chủ, không do một người bế quan nhanh hơn người khác.
-        const end = run.nam + core('character/character').thoNguyenToiDa(run.nhanVat) + 1;
-        const e = affairs.batDauTheCuc(ctx,def,slot,run.nam,true,end);
-        if (e) Object.assign(old,{created:true,start:e.tuNam,end:e.denNam});
-      }
-      reveal(slot);
+    const { id, slot } = world.event;
+    const def = ctx.content.theCuc.get(id), affairs = core('world/the_gioi');
+    Object.assign(old,{eventAt:world.eventAt,event:id,slot,created:false});
+    if (!active.some(e => e.id === id && e.slot === slot) && affairs.trongPhamVi(ctx,def,slot)) {
+      // Lượt này đóng theo giờ máy chủ, không do một người bế quan nhanh hơn người khác.
+      const end = run.nam + core('character/character').thoNguyenToiDa(run.nhanVat) + 1;
+      const e = affairs.batDauTheCuc(ctx,def,slot,run.nam,true,end);
+      if (e) Object.assign(old,{created:true,start:e.tuNam,end:e.denNam});
     }
+    reveal(run,slot);
     return 'khong_tick';
   });
 }

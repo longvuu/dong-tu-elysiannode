@@ -41,6 +41,7 @@ function validWorld(w) {
 function room({ world, save, chatOptions, characters, engine }) {
   const capacity = 50, period = 30 * 60 * 1000;
   const players = new Map(), sessions = new Map();
+  const sites = new Set(world.sites);
   let serial = 0, rosterTimer, clockTimer;
   const board = ranking(world, players, save, broadcast);
   const chat = require('./chat.cjs')({send,broadcast,text,...chatOptions});
@@ -80,14 +81,24 @@ function room({ world, save, chatOptions, characters, engine }) {
   }
   function note(line) { broadcast({type:'line',line}); }
   function locate(slot) {
-    if (world.sites.includes(slot) || world.sites.length >= 10000) return;
+    if (sites.has(slot) || world.sites.length >= 10000) return;
+    sites.add(slot);
     world.sites.push(slot);
     save();
     for (const ws of players.keys()) {
       if (players.get(ws).slot === slot) continue;
       const game = gameOf(ws), before = game.state.run;
       engine.sync(game,world);
-      if (before !== game.state.run) publish(ws);
+      const after = game.state.run;
+      if (before === after) continue;
+      if (before.modData.dong_tu.multiplayer.eventAt !== world.eventAt) {
+        publish(ws);
+        continue;
+      }
+      // world.sites đã ghi bền vững. Khi đăng nhập lại, sync phát lại các điểm chưa có trong bản lưu.
+      if (after.vungDaMo === before.vungDaMo) continue;
+      if (sessions.get(ws).fogSync) send(ws,{type:'fog',vungDaMo:after.vungDaMo,sites:world.sites.length});
+      else send(ws,{type:'state',data:snapshotOf(game)});
     }
   }
   function calendar() {
@@ -129,12 +140,17 @@ function room({ world, save, chatOptions, characters, engine }) {
       return false;
     }
     if (!store(ws,game,p)) return false;
+    const old = profileOf(ws);
     board.move(ws,p);
     const moved = me.slot !== p.slot;
-    Object.assign(me,{slot:p.slot,realm:p.realm,xp:p.xp,time:p.time});
+    if (moved || me.realm !== p.realm || me.xp !== p.xp || me.time !== p.time) {
+      Object.assign(me,{slot:p.slot,realm:p.realm,xp:p.xp,time:p.time});
+      roster();
+    } else if (old.power !== p.power || old.stones !== p.stones) {
+      broadcast({type:'boardChanged'});
+    }
     if (moved) party.move(ws);
     send(ws,{type:'state',data:snapshotOf(game),seq});
-    roster();
     return true;
   }
   function prepare(ws,s) {
@@ -198,7 +214,7 @@ function room({ world, save, chatOptions, characters, engine }) {
       if (msg.version !== world.version) return ws.close(4005,`Máy chủ dùng game ${world.version}. Cần cùng phiên bản game.`);
       if (msg.map !== world.map) return ws.close(4005,`Cần bản đồ gốc ${world.map}. Tắt mod đổi bản đồ rồi tải lại.`);
       if (msg.world && msg.world !== world.id) return ws.close(4005,'Máy chủ đã đổi thế giới. Kiểm tra địa chỉ và nhập lại mật khẩu.');
-      const session = {phase:'auth',protect:msg.protect===true,deviceLogin:msg.deviceLogin===true};
+      const session = {phase:'auth',protect:msg.protect===true,deviceLogin:msg.deviceLogin===true,fogSync:msg.fogSync===true};
       sessions.set(ws,session);
       if (session.protect || session.deviceLogin) session.nonce = crypto.randomUUID();
       if (session.protect) {
@@ -287,8 +303,11 @@ function room({ world, save, chatOptions, characters, engine }) {
       case 'act': {
         if (!Number.isSafeInteger(msg.seq) || msg.seq !== (sessions.get(ws).seq || 0)+1) return ws.close(4003,'Sai lượt hành động.');
         sessions.get(ws).seq = msg.seq;
-        const game = gameOf(ws);
-        me.ready = false;
+        const game = gameOf(ws), before = game.state;
+        if (me.ready) {
+          me.ready = false;
+          roster();
+        }
         if (party.fighting(ws) || party.busy(ws) && !party.mission(ws) || trade.busy(ws)) {
           send(ws,{type:'line',line:'Hoàn tất giao dịch hoặc trận săn trước.'});
           return send(ws,{type:'state',data:snapshotOf(game),seq:msg.seq});
@@ -299,7 +318,10 @@ function room({ world, save, chatOptions, characters, engine }) {
           engine.activate(game);
           engine.sync(game,world);
         }
-        if (publish(ws,msg.seq)) party.frame(ws);
+        if (before.run === game.state.run && before.meta === game.state.meta) {
+          send(ws,{type:'state',data:snapshotOf(game),seq:msg.seq});
+        } else if (!publish(ws,msg.seq)) return;
+        party.frame(ws);
         return;
       }
       case 'party': return party.receive(ws,msg);
