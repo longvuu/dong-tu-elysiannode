@@ -68,7 +68,17 @@ function room({ world, save, chatOptions, characters, engine }) {
   const context = { players, world, send, broadcast, save, keyOf, profileOf, gameOf, engine, publish };
   const occupied = ws => players.get(ws)?.ready || board.busy();
   const party = createParty({...context, blocked:ws=>occupied(ws)||trade.busy(ws)});
-  const trade = createTrade({...context, blocked:ws=>occupied(ws)||party.busy(ws)});
+  const trade = createTrade({...context, saveHold, blocked:ws=>occupied(ws)||party.busy(ws)});
+  const pendingFog = new Set();
+  let boardPending = false;
+  function notifyBoard() {
+    if (boardPending) return;
+    boardPending = true;
+    queueMicrotask(() => {
+      boardPending = false;
+      broadcast({type:'boardChanged'});
+    });
+  }
   function send(ws,msg) {
     if (ws.readyState !== 1) return;
     if (ws.bufferedAmount > 8*1024*1024) return ws.close(4006,'Kết nối quá chậm.');
@@ -81,6 +91,14 @@ function room({ world, save, chatOptions, characters, engine }) {
   function roster() {
     rosterTimer ??= setTimeout(()=>{
       rosterTimer = undefined;
+      // Mỗi người nhận vùng sáng mới nhất trước danh sách vị trí, kể cả khi nhiều người mở đất cùng lúc.
+      for (const ws of pendingFog) {
+        const {game,fogSync} = sessions.get(ws);
+        const {vungDaMo,modData} = game.state.run;
+        if (fogSync) send(ws,{type:'fog',vungDaMo,sites:modData.dong_tu.multiplayer.sites});
+        else send(ws,{type:'state',data:snapshotOf(game)});
+      }
+      pendingFog.clear();
       broadcast({type:'players',players:[...players.values()]});
     },100);
   }
@@ -101,10 +119,9 @@ function room({ world, save, chatOptions, characters, engine }) {
         continue;
       }
       // world.sites đã ghi bền vững. Khi đăng nhập lại, sync phát lại các điểm chưa có trong bản lưu.
-      if (after.vungDaMo === before.vungDaMo) continue;
-      if (sessions.get(ws).fogSync) send(ws,{type:'fog',vungDaMo:after.vungDaMo,sites:world.sites.length});
-      else send(ws,{type:'state',data:snapshotOf(game)});
+      if (after.vungDaMo !== before.vungDaMo) pendingFog.add(ws);
     }
+    roster();
   }
   function calendar() {
     clearTimeout(clockTimer);
@@ -139,7 +156,12 @@ function room({ world, save, chatOptions, characters, engine }) {
       ws.close(4011,'Không ghi được nhân vật trên host.');
     }
   }
+  // Ký gửi phải bền vững trước khi chốt, nhưng số dư tạm không phải kết quả giao dịch.
+  function saveHold(ws,game) {
+    return !!store(ws,game,engine.profile(game.state.run));
+  }
   function sendStored(ws,game,base,seq) {
+    pendingFog.delete(ws);
     const {summary,realmSummary,realmOpportunityNotice,error} = game.state;
     const data = withFields(base,{summary,realmSummary,realmOpportunityNotice,error});
     const header = JSON.stringify({type:'state',seq});
@@ -163,7 +185,7 @@ function room({ world, save, chatOptions, characters, engine }) {
       Object.assign(me,{slot:p.slot,realm:p.realm,xp:p.xp,time:p.time});
       roster();
     } else if (old.power !== p.power || old.stones !== p.stones) {
-      broadcast({type:'boardChanged'});
+      notifyBoard();
     }
     if (moved) party.move(ws);
     sendStored(ws,game,base,seq);
@@ -324,6 +346,7 @@ function room({ world, save, chatOptions, characters, engine }) {
       case 'act': {
         if (!Number.isSafeInteger(msg.seq) || msg.seq !== (sessions.get(ws).seq || 0)+1) return ws.close(4003,'Sai lượt hành động.');
         sessions.get(ws).seq = msg.seq;
+        pendingFog.delete(ws);
         const game = gameOf(ws), before = game.state;
         if (me.ready) {
           me.ready = false;
@@ -372,6 +395,7 @@ function room({ world, save, chatOptions, characters, engine }) {
       party.leave(ws);
       board.leave(ws);
       players.delete(ws);
+      pendingFog.delete(ws);
       roster();
       if (!players.size) clearTimeout(clockTimer);
       note(`${player.name} đã rời thế giới.`);

@@ -29,7 +29,7 @@ function bundle(value, available) {
   return { item: id, count, stones };
 }
 
-module.exports = function trade({ players, world, send, save, keyOf, profileOf, gameOf, engine, publish, blocked }) {
+module.exports = function trade({ players, world, send, save, saveHold, keyOf, profileOf, gameOf, engine, publish, blocked }) {
   const sessions = new Map();
   function receipt(ws) {
     const key = keyOf(ws);
@@ -38,11 +38,21 @@ module.exports = function trade({ players, world, send, save, keyOf, profileOf, 
   const busy = ws => sessions.has(ws) || !!receipt(ws);
   const tell = (ws, op, fields) => send(ws, { type: 'trade', op, ...fields });
   const notice = (ws, text) => tell(ws, 'notice', { text });
-  function settle(ws, row) {
-    if (!engine.transfer(gameOf(ws),row) || !publish(ws)) return ws.close(4011,'Chưa đối soát được ký gửi.');
-    world.trades.splice(world.trades.indexOf(row),1);
+  function settle(peers, rows) {
+    const done = [];
+    for (let i=0; i<peers.length; i++) {
+      const ws = peers[i], row = rows[i];
+      if (!engine.transfer(gameOf(ws),row) || !publish(ws)) {
+        ws.close(4011,'Chưa đối soát được ký gửi.');
+        continue;
+      }
+      done.push(i);
+    }
+    // Chỉ xóa biên nhận sau khi đã ghi nhân vật. Nếu host dừng giữa chừng, đăng nhập sẽ đối soát lại theo id.
+    if (!done.length) return;
+    for (const i of done) world.trades.splice(world.trades.indexOf(rows[i]),1);
     save();
-    tell(ws, 'settle', {id:row.id,commit:row.commit});
+    for (const i of done) tell(peers[i], 'settle', {id:rows[i].id,commit:rows[i].commit});
   }
 
   function quote(s) {
@@ -61,10 +71,8 @@ module.exports = function trade({ players, world, send, save, keyOf, profileOf, 
       save();
     }
     for (const ws of s.peers) sessions.delete(ws);
-    s.peers.forEach((ws, i) => {
-      if (s.rows) settle(ws, s.rows[i]);
-      else tell(ws, 'closed', { id: s.id });
-    });
+    if (s.rows) settle(s.peers,s.rows);
+    else for (const ws of s.peers) tell(ws, 'closed', { id: s.id });
   }
   function prepare(s) {
     if ((world.trades?.length || 0) + 2 > limit || s.peers.some((ws, i) => {
@@ -76,7 +84,8 @@ module.exports = function trade({ players, world, send, save, keyOf, profileOf, 
     (world.trades ??= []).push(...s.rows);
     save();
     for (const [i,ws] of s.peers.entries()) {
-      if (!engine.transfer(gameOf(ws),{id:s.id},s.offers[i],s.offers[1-i]) || !publish(ws)) return close(s);
+      const game = gameOf(ws);
+      if (!engine.transfer(game,{id:s.id},s.offers[i],s.offers[1-i]) || !saveHold(ws,game)) return close(s);
     }
     close(s,true);
   }
@@ -115,7 +124,7 @@ module.exports = function trade({ players, world, send, save, keyOf, profileOf, 
   }
   function join(ws) {
     const row = receipt(ws);
-    if (row) settle(ws, row);
+    if (row) settle([ws],[row]);
     else tell(ws, 'idle');
   }
   function leave(ws) {
