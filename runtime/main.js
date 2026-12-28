@@ -5,7 +5,7 @@ import { allowedMod, commands, contextActions } from './commands.js';
 let tt, mission, drafting;
 (window.tuTienMods ??= []).push({
   id: 'dong_tu',
-  name: 'Đồng Tu · Bản đồ gốc', version: '3.5.5', author: 'longvuu',
+  name: 'Đồng Tu · Bản đồ gốc', version: '3.5.7', author: 'longvuu',
   boot(api, mod) {
     tt = api;
     mission = missionCombat(api, mod);
@@ -149,7 +149,6 @@ const amounts = new Set(['sectDonate','adminDeposit','adminWithdraw']);
 function validateCommand(name,args,r) {
   const qty = counts.has(name) ? args[1] : name === 'giftTo' ? args[2] : amounts.has(name) ? args[0] : undefined;
   if (qty !== undefined && (!Number.isSafeInteger(qty) || qty < 1 || qty > 1e12)) throw Error('Số lượng không hợp lệ.');
-  if (name === 'enterNode' && args[0] !== r.viTri) throw Error('Cần di chuyển trước khi vào địa điểm.');
   if (name === 'resume' && !r.active?.waiting) throw Error('Không có lựa chọn đang chờ.');
 }
 export function act(game, name, args, group) {
@@ -173,6 +172,11 @@ export function act(game, name, args, group) {
   } else {
     if (!commands.has(name)) throw Error('Lệnh không hợp lệ.');
     validateCommand(name,args,r);
+    // Bấm bản đồ gửi enterNode một lần. Game tự kiểm tra đường đi, tính thời gian rồi mới vào nơi đó.
+    if ((name === 'enterNode' || name === 'travelTo') && !game.env.world.hasSlot(args[0])) {
+      game.store.setState({error:'Địa điểm không tồn tại trên bản đồ máy chủ.'});
+      return;
+    }
     if (name === 'doAction' && !game.canDo(args[0])) throw Error('Không thể mở sự kiện ở đây.');
     if ((['nhapDinh','nhapDinhAsync'].includes(name) || name === 'resume' && r.active?.id === 'ev.be_quan') && args[0] != null) {
       const { nam, dan } = args[0];

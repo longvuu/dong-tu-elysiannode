@@ -99,7 +99,7 @@ const server = new WebSocketServer({
   verifyClient: ({ origin }) => originOK(origin),
 });
 server.on('listening', () => {
-  console.log(`ĐỒNG TU 3.5.5 · Game ${world.version} · Bản đồ ${world.map} · Lượt ${world.year}`);
+  console.log(`ĐỒNG TU ${require('./package.json').version} · Game ${world.version} · Bản đồ ${world.map} · Lượt ${world.year}`);
   console.log(`Đang nghe ${tls ? 'WSS' : 'WS'} tại 0.0.0.0:${port}`);
   if (process.env.SERVER_PORT || process.env.PORT) {
     console.log('Dùng tên miền và cổng trong Network. Nếu không có TLS, cần proxy WSS trước khi chia sẻ qua Internet.');
