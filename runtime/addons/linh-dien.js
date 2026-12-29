@@ -402,6 +402,7 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
       id: 'quan_gia',
       title: 'Linh Điền Quản Gia',
       mount(el, tt) {
+        el.classList.add('dt-linh-dien');
         const kit = tt.ui.kit;
         const G = taoG(tt);
         const tenVat = (ctx, id) => G.item(ctx, id)?.ten ?? id;
@@ -486,6 +487,7 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
             title: 'Thuê linh nông',
             size: 'md',
             mount(el) {
+              el.classList.add('dt-linh-dien');
               const ve = () => {
                 el.replaceChildren();
                 const d = tt.state().run?.modData?.[ID] ?? {};

@@ -102,45 +102,287 @@ export function blocked(r) {
 export function ready(r) {
   return !blocked(r) && r.nhanVat.tuoi + 1 < core('character/character').thoNguyenToiDa(r.nhanVat);
 }
-// Tiền công mới của Đồng Tu, dùng cùng đơn vị kinh tế và lượt thời gian gốc.
-export function incomeInfo(game) {
-  const r = game.state.run, n = r?.nhanVat;
-  const remaining = n ? core('character/character').thoNguyenToiDa(n) - n.tuoi : 0;
-  const unavailable = reason => ({reason,remaining,wage:0});
-  if (blocked(r) || game.stepping) return unavailable('Hãy kết thúc sự kiện hoặc trận đang làm.');
-  if (r.thongBao || r.thongBaoDai || r.noticeCouncil) return unavailable('Hãy đọc và đóng thông báo trước.');
-  if (n.thuongThe > 0) return unavailable('Hãy chữa thương trước khi làm công.');
-  const world = game.env.world, slot = world.slot(r.viTri), place = slot.dia_danh && world.place(slot.dia_danh);
-  if (r.oNoi !== r.viTri || !['thon','tran','thanh','kinh_do'].includes(place?.loai)) {
-    return unavailable('Vào một thôn, trấn, thành hoặc kinh đô rồi bật làm công.');
+// Báo giá chỉ đọc trên ngữ cảnh giả định; mọi thay đổi nhân vật đi qua lệnh game gốc.
+const marketDefaults = {capital:60,reserve:100,batch:20,buyYears:3,sellYears:5,lifeReserve:15,minProfit:20};
+const marketPlaces = new WeakMap(), marketQuotes = new WeakMap(), marketMetadata = new WeakMap();
+function marketMeta(content) {
+  let meta = marketMetadata.get(content);
+  if (!meta) {
+    const defs = [...content.encounters.values()].filter(d=>d.kind === 'cua_hang' && d.tien_ich && !['dau_gia','lua_chon'].includes(d.giao_dien));
+    const shops = new Map(defs.map(d=>[d.id,{kind:d.thu_mua===false ? false : d.thu_mua?.kieu ?? 'chuyen',
+      kinds:new Set(d.thu_mua?.loai || []),deals:d.choices.some(c=>c.effects?.some(e=>e.ban!==undefined || e.ban_loai!==undefined || e.ban_dac_san!==undefined))}]));
+    meta = {defs,shops,items:new Map()};
+    marketMetadata.set(content,meta);
   }
-  const wage = game.read(ctx => {
-    const scale = core('kernel/realms'), effects = core('kernel/effects');
-    const level = Math.min(n.canhGioi, core('kernel/context').jobLevel(ctx));
-    return Math.max(1, Math.floor(effects.stoneRewardAmount(ctx,18) * scale.standardStones(level) / scale.standardStones(0)));
-  });
-  if (!Number.isSafeInteger(n.linhThach + wage)) return unavailable('Số dư đã chạm giới hạn.');
-  return {wage,remaining,reason:''};
+  return meta;
 }
-export function workIncome(game, reserve) {
-  const q = incomeInfo(game);
-  if (q.reason || q.remaining - 0.5 < reserve) return {paid:0,elapsed:0,line:q.reason || 'Đã giữ đủ mức thọ nguyên đã chọn.'};
-  const before = game.state.run;
-  let paid = 0;
-  game.clearError();
-  game.act(ctx => {
-    const sat = core('kernel/effects').sitCultivate(ctx,0.5,0.5,false,undefined,true);
-    if (!ctx.run.ketThuc && sat >= 0.5 - 1e-6) {
-      paid = q.wage;
-      core('kernel/effects').addStones(ctx,paid);
-      core('kernel/context').log(ctx,`Làm công Đồng Tu: nhận ${paid} linh thạch sau nửa năm.`);
+function marketMaySell(ctx, shop, itemId) {
+  const meta = marketMeta(ctx.content), shopInfo = meta.shops.get(shop.id);
+  let item = meta.items.get(itemId);
+  if (!item) {
+    const def = ctx.content.items.get(itemId);
+    item = {kind:def?.loai,sellable:!!def && core('encounter/shop/policy').canSellItem(def)};
+    meta.items.set(itemId,item);
+  }
+  return item.sellable && shopInfo && (shopInfo.deals || shopInfo.kind && (shopInfo.kind!=='dung_nghe' || shopInfo.kinds.has(item.kind)));
+}
+function* marketPrepare(ctx) {
+  let catalog = marketPlaces.get(ctx.world);
+  if (!catalog) {
+    catalog = {places:[],index:0,slots:ctx.world.slots,defs:marketMeta(ctx.content).defs};
+    marketPlaces.set(ctx.world,catalog);
+  }
+  while (catalog.index<catalog.slots.length) {
+    const s = catalog.slots[catalog.index++];
+    if (!s.an) {
+      const ids = catalog.defs.filter(d=>core('encounter/director').matchesPlace(ctx,d,s.id)).map(d=>d.id);
+      if (ids.length) catalog.places.push({slot:s.id,ids,name:ctx.world.place(s.dia_danh)?.ten || s.id});
     }
-    return 'khong_tick';
-  });
-  tendFields(game,before);
-  const elapsed = game.state.run.nam - before.nam;
-  const line = game.state.error || incomeInfo(game).reason || (!paid ? 'Công việc bị gián đoạn, chưa nhận tiền công.' : '');
-  return {paid,elapsed,line};
+    yield;
+  }
+}
+function marketAdvance(cursor) {
+  const start = performance.now();
+  let result;
+  // Hạn mức mềm: không bắt đầu đơn vị giá tiếp theo sau 12 ms hoặc 16 đơn vị.
+  for (let units=0;units<16;units++) {
+    result = cursor.next();
+    if (result.done || performance.now()-start>=12) break;
+  }
+  return result;
+}
+function marketReason(game) {
+  const r = game.state.run;
+  if (!r || game.stepping || r.ketThuc || r.tran || r.realmTrip || r.beQuanDo || r.beQuanTiep || r.longAction || r.contest || r.gateAsk || r.bienCo) return 'Hãy kết thúc sự kiện, trận đấu hoặc công việc đang làm.';
+  if (r.active && !game.shopView()) return 'Hãy xử lý sự kiện trong game rồi bật lại.';
+  if (r.thongBao || r.thongBaoDai || r.noticeCouncil) return 'Hãy đọc và đóng thông báo trước.';
+  if (r.nhanVat.choCat?.length || Object.values(r.nhanVat.choCat || {}).some(n=>n>0)) return 'Túi đầy: hãy xử lý đồ đang chờ cất trước.';
+  if (r.nhanVat.thuongThe > 0) return 'Hãy chữa thương trước khi buôn bán.';
+  return '';
+}
+function marketCtx(ctx, shop, years = 0, itemId, qty) {
+  const active = ctx.run.active?.id === shop.id && ctx.run.active?.slot === shop.slot ? ctx.run.active : {id:shop.id,slot:shop.slot,vars:{},nodeFlags:{}};
+  const nhanVat = itemId ? {...ctx.run.nhanVat,tuiDo:{...ctx.run.nhanVat.tuiDo,[itemId]:qty}} : ctx.run.nhanVat;
+  const run = {...ctx.run,nhanVat,nam:ctx.run.nam+years,viTri:shop.slot,oNoi:shop.slot,active};
+  return {...ctx,run,enc:active,noi:shop.slot,readCache:new Map()};
+}
+function marketNearby(ctx, maxYears) {
+  const travel = core('world/travel'), places = marketPlaces.get(ctx.world).places;
+  // Hạn mức quét hữu hạn, sắp nơi gần trước; giá/tồn/điều kiện luôn đọc lại từ run hiện tại.
+  const near = places.map(s=>({place:s,distance:ctx.world.distance(ctx.run.viTri,s.slot)})).sort((a,b)=>a.distance-b.distance).slice(0,64);
+  const shops = [];
+  for (const {place:s} of near) {
+    const years = travel.travelYears(ctx,s.slot);
+    if (!Number.isFinite(years) || years>maxYears) continue;
+    for (const id of s.ids) {
+      shops.push({slot:s.slot,id,name:s.name,years});
+      if (shops.length===256) return shops;
+    }
+  }
+  return shops;
+}
+function marketSale(ctx, shop, itemId, qty, unitCost, cfg, years = shop.years, perBuy = 1) {
+  if (!marketMaySell(ctx,shop,itemId)) return;
+  const cc = marketCtx(ctx,shop,years,itemId,qty);
+  const policy = core('encounter/shop/policy').shopPolicy(cc);
+  if (policy.currency !== 'linh_thach' || policy.treasury) return;
+  const sell = core('encounter/shop/view').sellView(cc,itemId,policy);
+  if (!sell || sell.locked || sell.lockedReason) return;
+  const quote = n=>core('encounter/shop/policy').bestSource(cc,itemId,n,policy)?.total || 0;
+  const first = quote(perBuy);
+  if (!(first>unitCost*perBuy) || first-unitCost*perBuy<unitCost*perBuy*cfg.minProfit/100) return;
+  const cap = Math.min(qty,sell.maxQty,Math.floor(core('world/market_glut').glutRoom(cc,ctx.content.items.get(itemId))));
+  let best;
+  for (let n=perBuy;n<=cap;n+=perBuy) {
+    const revenue = quote(n), cost = unitCost*n;
+    if (!(revenue>cost && revenue-cost>=cost*cfg.minProfit/100)) continue;
+    const profit = revenue-cost, score = profit/Math.max(.3,years);
+    if (!best || score>best.score) best = {sell:shop,qty:n,revenue,cost,profit,score,years};
+  }
+  return best;
+}
+function marketOffers(ctx) {
+  const policy = core('encounter/shop/policy');
+  if (!policy.isShopEncounter(ctx.content,ctx.run) || policy.shopCurrency(ctx) !== 'linh_thach') return [];
+  return policy.visibleChoices(ctx).filter(c=>policy.classifyChoice(c.choice)==='offer')
+    .map(c=>core('encounter/shop/view').offerView(ctx,c.choice,c.view));
+}
+function* marketPurchase(ctx, buy, offer, shops, cfg, budget, remaining) {
+  const bc = marketCtx(ctx,buy,buy.years), trade = core('encounter/shop/trade');
+  const packs = Math.min(Math.floor(cfg.batch/offer.perBuy),offer.maxQty,Math.floor(offer.stock/offer.perBuy));
+  const one = trade.shopBuyQuote(bc,offer.index,1);
+  if (packs<1 || !(one>0) || one>budget) return;
+  const maxPacks = Math.min(packs,Math.floor(budget/one));
+  let best;
+  for (const sell of shops) {
+    yield;
+    const years = buy.years+sell.years;
+    if (years>remaining-cfg.lifeReserve) continue;
+    const sale = marketSale(ctx,sell,offer.itemId,maxPacks*offer.perBuy,one/offer.perBuy,cfg,years,offer.perBuy);
+    if (!sale) continue;
+    const count = sale.qty/offer.perBuy, cost = trade.shopBuyQuote(bc,offer.index,count);
+    if (!(cost>0) || cost>budget || sale.revenue-cost<cost*cfg.minProfit/100) continue;
+    const profit = sale.revenue-cost, score = profit/Math.max(.3,years);
+    if (!best || score>best.score) best = {...sale,cost,profit,score,packs:count};
+  }
+  return best;
+}
+function* marketRouteScan(ctx, scan, cfg, budget, remaining) {
+  yield* marketPrepare(ctx);
+  scan.shops = marketNearby(ctx,cfg.buyYears);
+  yield;
+  for (const buy of scan.shops) {
+    const bc = marketCtx(ctx,buy,buy.years), offers = marketOffers(bc);
+    yield;
+    let destinations;
+    for (const offer of offers) {
+      if (offer.lockedReason || offer.fake || offer.treasure || offer.currency !== 'linh_thach' || offer.perBuy<1 || offer.stock<offer.perBuy || offer.maxQty<1) continue;
+      if (!destinations) { destinations = marketNearby({...bc,run:{...bc.run,nam:ctx.run.nam}},cfg.sellYears); yield; }
+      const sale = yield* marketPurchase(ctx,buy,offer,destinations,cfg,budget,remaining);
+      if (sale && (!scan.best || sale.score>scan.best.score)) scan.best = {...sale,buy,itemId:offer.itemId,item:ctx.content.items.get(offer.itemId).ten,index:offer.index};
+      yield;
+    }
+    scan.index++;
+  }
+}
+function* marketFindSale(ctx, job, have, remaining) {
+  const c = job.cargo;
+  let best;
+  for (const shop of marketNearby(ctx,job.sellYears)) {
+    yield;
+    if (job.skipped.has(shop.slot+'|'+shop.id) || shop.years>remaining-job.lifeReserve) continue;
+    const sale = marketSale(ctx,shop,c.itemId,have,c.cost/c.bought,job);
+    if (sale && (!best || sale.score>best.score)) best = sale;
+  }
+  return best;
+}
+export function incomeInfo(game, options = {}) {
+  const cfg = {...marketDefaults,...options}, r = game.state.run;
+  const key = Object.keys(marketDefaults).map(k=>cfg[k]).join('|');
+  let scan = marketQuotes.get(r);
+  if (scan?.key === key && scan.quote?.pending === false) return scan.quote;
+  const remaining = r ? core('character/character').thoNguyenToiDa(r.nhanVat)-r.nhanVat.tuoi : 0;
+  const budget = r ? Math.max(0,Math.min(r.nhanVat.linhThach-cfg.reserve,Math.floor(r.nhanVat.linhThach*cfg.capital/100))) : 0;
+  let reason = marketReason(game);
+  if (!reason && remaining<cfg.lifeReserve) reason = 'Không đủ thọ nguyên dự phòng.';
+  if (!reason && budget<1) reason = 'Không đủ vốn sau khi giữ lại linh thạch dự phòng.';
+  if (reason) return {reason,remaining,budget};
+  if (scan?.key !== key) {
+    scan = {key,index:0,shops:[],quote:{reason:'Đang chuẩn bị quét chợ… Chưa mua hàng.',remaining,budget,pending:true,scanned:0,shops:0}};
+    scan.cursor = game.read(ctx=>marketRouteScan(ctx,scan,cfg,budget,remaining));
+    marketQuotes.set(r,scan);
+    return scan.quote;
+  }
+  const step = marketAdvance(scan.cursor), pending = !step.done;
+  if (!pending) scan.cursor = undefined;
+  reason = pending ? `Đang quét tiệm ${scan.index}/${scan.shops.length || '?'}… Chưa mua hàng.` : !scan.best ? 'Không có hàng còn bán đủ lãi trong phạm vi, vốn và sức chứa túi đã chọn.' : '';
+  return scan.quote = {reason,remaining,budget,route:scan.best,pending,scanned:scan.index,shops:scan.shops.length};
+}
+export function incomeStep(game, job) {
+  const cfg = job, r = game.state.run, reason = marketReason(game);
+  if (reason) return reason;
+  const remaining = core('character/character').thoNguyenToiDa(r.nhanVat)-r.nhanVat.tuoi;
+  if (remaining<cfg.lifeReserve) return 'Đã chạm mức thọ nguyên dự phòng.';
+  const command = (name,...args) => {
+    const before = game.state.run;
+    game.clearError();
+    game[name](...args);
+    tendFields(game,before);
+    if (game.state.error) throw Error(game.state.error);
+  };
+  const go = shop => {
+    if (r.active) {
+      if (r.viTri === shop.slot && game.shopView()?.encounterId === shop.id) return true;
+      command('leaveShop'); return false;
+    }
+    if (r.viTri !== shop.slot || r.oNoi !== shop.slot) {
+      const years = game.travelYears(shop.slot);
+      if (!Number.isFinite(years) || years>remaining-cfg.lifeReserve) throw Error('Không đủ thọ nguyên để đi và giữ dự phòng.');
+      command('enterNode',shop.slot);
+      if (game.state.run.viTri !== shop.slot && !marketReason(game)) throw Error('Không đi tới được nơi đã chọn.');
+      return false;
+    }
+    const allowed = game.read(ctx=>core('encounter/director').placeActivities(ctx,shop.slot).some(a=>a.id===shop.id && !a.lockedReason));
+    if (!allowed) throw Error('Tiệm không còn mở hoặc không đủ điều kiện vào.');
+    command('chooseActivity',shop.id);
+    if (!game.shopView() && !marketReason(game)) throw Error('Không mở được tiệm.');
+    return false;
+  };
+  if (job.phase === 'plan') {
+    const quote = incomeInfo(game,cfg);
+    job.quote = quote;
+    if (quote.pending) return;
+    if (quote.reason) return quote.reason;
+    job.route = quote.route; job.phase = 'toBuy'; return;
+  }
+  if (job.phase === 'toBuy') { if (go(job.route.buy)) job.phase = 'buy'; return; }
+  if (job.phase === 'buy') {
+    const view = game.shopView(), route = job.route;
+    if (!view || view.encounterId !== route.buy.id) return 'Tiệm mua đã thay đổi.';
+    const offer = view.offers.find(o=>o.itemId===route.itemId && !o.lockedReason && !o.fake && !o.treasure && o.currency==='linh_thach');
+    if (!offer) return 'Hết hàng, túi đầy hoặc không đủ vốn mua.';
+    const budget = Math.max(0,Math.min(r.nhanVat.linhThach-cfg.reserve,Math.floor(r.nhanVat.linhThach*cfg.capital/100)));
+    if (!job.purchaseScan) {
+      job.purchaseScan = game.read(ctx=>marketPurchase(ctx,{...route.buy,years:0},offer,marketNearby(ctx,cfg.sellYears),cfg,budget,remaining));
+      return;
+    }
+    const step = marketAdvance(job.purchaseScan);
+    if (!step.done) return;
+    job.purchaseScan = undefined;
+    const choice = step.value;
+    if (!choice || game.shopBuyQuote(offer.index,choice.packs) !== choice.cost) return 'Giá hoặc tồn kho đã đổi: không còn lãi đủ mức, không mua.';
+    job.quote = {...job.quote,reason:'',route:{...route,...choice}};
+    const baseline = r.nhanVat.tuiDo[route.itemId] || 0, money = r.nhanVat.linhThach;
+    // Ghi mốc bảo vệ trước lệnh: nếu lệnh mua ném lỗi sau khi commit, scheduler vẫn lưu run mới.
+    job.cargo = {itemId:route.itemId,item:route.item,baseline,bought:0,left:0,cost:0};
+    try { command('shopBuy',offer.index,choice.packs); }
+    finally {
+      const after = game.state.run.nhanVat;
+      job.cargo.bought = job.cargo.left = Math.max(0,(after.tuiDo[route.itemId] || 0)-baseline);
+      job.cargo.cost = money-after.linhThach;
+    }
+    if (!job.cargo.bought || job.cargo.cost<=0) return 'Không mua được hàng; đã dừng để kiểm tra túi.';
+    job.phase = 'pickSell'; job.skipped = new Set(); return;
+  }
+  if (job.phase === 'pickSell') {
+    const c = job.cargo, have = Math.min(c.left,Math.max(0,(r.nhanVat.tuiDo[c.itemId] || 0)-c.baseline));
+    if (have !== c.left) return 'Số hàng trong túi đã thay đổi; giữ nguyên đồ cũ và dừng.';
+    if (!job.saleScan) { job.saleScan = game.read(ctx=>marketFindSale(ctx,job,have,remaining)); return; }
+    const step = marketAdvance(job.saleScan);
+    if (!step.done) return;
+    job.saleScan = undefined;
+    const best = step.value;
+    if (!best) return 'Không còn nơi thu đủ lãi. Hàng đã mua vẫn ở trong túi; hãy tự xử lý.';
+    job.route.sell = best.sell; job.sale = best; job.phase = 'toSell';
+    job.quote = {...job.quote,reason:'',route:{...job.route,...best}};
+    job.skipped.add(best.sell.slot+'|'+best.sell.id); return;
+  }
+  if (job.phase === 'toSell') { if (go(job.route.sell)) job.phase = 'sell'; return; }
+  if (job.phase === 'sell') {
+    const c = job.cargo, view = game.shopView();
+    if (!view || view.encounterId !== job.route.sell.id || view.currency !== 'linh_thach') return 'Tiệm bán đã thay đổi.';
+    if ((r.nhanVat.tuiDo[c.itemId] || 0)<c.baseline+c.left) return 'Túi đã thay đổi; không bán đồ có trước.';
+    const sale = game.read(ctx=>marketSale(ctx,{...job.route.sell,years:0},c.itemId,c.left,c.cost/c.bought,cfg,0));
+    if (!sale) { job.phase = 'pickSell'; return; }
+    const revenue = game.shopSellQuote(c.itemId,sale.qty), cost = c.cost*sale.qty/c.bought;
+    if (!(revenue>cost) || revenue-cost<cost*cfg.minProfit/100) { job.phase = 'pickSell'; return; }
+    const money = r.nhanVat.linhThach;
+    let sold;
+    try { command('shopSell',c.itemId,sale.qty); }
+    finally {
+      const after = game.state.run.nhanVat;
+      sold = (r.nhanVat.tuiDo[c.itemId] || 0)-(after.tuiDo[c.itemId] || 0);
+      if (sold>0 && sold<=c.left) {
+        c.left -= sold;
+        job.earned += after.linhThach-money-c.cost*sold/c.bought;
+        if (c.left) job.phase = 'pickSell';
+        else { job.rounds++; job.cargo = undefined; job.phase = 'plan'; }
+      }
+    }
+    if (sold !== sale.qty) return 'Số hàng bán không khớp; đã dừng để kiểm tra.';
+    return;
+  }
+  return 'Kế hoạch buôn bán không hợp lệ.';
 }
 export function cultivate(game, level) {
   if (!ready(game.state.run)) return false;

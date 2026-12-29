@@ -339,7 +339,7 @@ function room({ world, save, chatOptions, characters, engine }) {
     const {name,slot,realm,xp,time} = p, id = ++serial;
     players.set(ws,{id,name,slot,realm,xp,time,ready:false,admin:s.admin});
     const {season,year,spawn,event,eventAt,map,version,veins} = world;
-    send(ws,{type:'welcome',id,capacity,now:Date.now(),state:{id:world.id,season,year,spawn,veins,event,eventAt,map,version,income:true,pvp:true}});
+    send(ws,{type:'welcome',id,capacity,now:Date.now(),state:{id:world.id,season,year,spawn,veins,event,eventAt,map,version,income:'market-v1',pvp:true}});
     sendSnapshot(ws,game,{type:'state'},packet);
     trade.join(ws);
     party.join(ws);
