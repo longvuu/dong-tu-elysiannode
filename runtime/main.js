@@ -7,7 +7,7 @@ import { allowedMod, commands, contextActions } from './commands.js';
 let tt, mission, drafting;
 (window.tuTienMods ??= []).push({
   id: 'dong_tu',
-  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.1', author: 'longvuu',
+  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.3', author: 'longvuu',
   boot(api, mod) {
     tt = api;
     mission = missionCombat(api, mod);
@@ -212,12 +212,84 @@ function validateCommand(name,args,r) {
   if (qty !== undefined && (!Number.isSafeInteger(qty) || qty < 1 || qty > 1e12)) throw Error('Số lượng không hợp lệ.');
   if (name === 'resume' && !r.active?.waiting) throw Error('Không có lựa chọn đang chờ.');
 }
+const portraitLayers = new Set(['hat','hairfront','hair','eyes','eyebrows','mouth','nose','head','back','body','facefull','faceleft','npc']);
+function validPortraitRecipe(ct) {
+  if (typeof ct !== 'string' || ct.length > 400) return false;
+  const [artwork, ...parts] = ct.split('~'), seen = new Set();
+  if (!['man','woman'].includes(artwork) || !parts.length) return false;
+  let layers = 0;
+  for (const part of parts) {
+    const match = /^([a-z_]+)\.([A-Za-z0-9_-]+)(?:\.(-?\d+))?$/.exec(part);
+    if (!match || match[0] !== part || seen.has(match[1])) return false;
+    const [,type,id,offset] = match;
+    seen.add(type);
+    if (type === 'ns') {
+      // Các nút chọn bậc nhan sắc có thể vượt ngoài khoảng của thanh kéo.
+      if (offset !== undefined || !/^-?\d+$/.test(id) || !Number.isSafeInteger(+id) || Math.abs(+id) > 10000) return false;
+    } else {
+      if (!portraitLayers.has(type) || !/^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(id) ||
+          offset !== undefined && (!Number.isSafeInteger(+offset) || Math.abs(+offset) > 8)) return false;
+      layers++;
+    }
+  }
+  return layers > 0 && (!seen.has('npc') || layers === 1);
+}
+// Chỉ lưu lựa chọn ngoại hình, không nhận bất kỳ trường chỉ số hay save từ máy khách.
+function portraitAction(ctx, action, payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw Error('Ngoại hình không hợp lệ.');
+  const d = ctx.run.modData.chan_dung ??= {a:[],n:{}};
+  if (action === 'chon') {
+    const {ct,g} = payload;
+    const gender = ctx.run.nhanVat.gioiTinh === 'nu' ? 'woman' : 'man';
+    // g là giới tính thật để gắn lựa chọn với nhân vật; tiền tố ct chỉ là kho tranh.
+    if (g !== gender || Object.keys(payload).some(key => key !== 'ct' && key !== 'g') ||
+        ct !== null && ct !== '' && !validPortraitRecipe(ct)) {
+      throw Error('Công thức tạo hình không hợp lệ.');
+    }
+    d.chon = ct ? {ct,g} : null;
+    return;
+  }
+  if (action !== 'giu' || !Array.isArray(payload.moi) || payload.moi.length > 32) throw Error('Bộ nhớ chân dung không hợp lệ.');
+  const fields = new Set(['g','tuoi','nhom','phai','ta','tong','toc','canhGioi','vai','tang']);
+  const known = new Map(d.a.map((value,index)=>[value,index]));
+  for (const row of payload.moi) {
+    if (!Array.isArray(row) || row.length !== 2) throw Error('Chân dung không hợp lệ.');
+    const [id,traits] = row;
+    if (typeof id !== 'string' || id !== 'ta' && !Object.hasOwn(ctx.run.npc,id)) continue;
+    if (!traits || typeof traits !== 'object' || Array.isArray(traits) ||
+        Object.entries(traits).some(([key,value])=>!fields.has(key) ||
+          (['ta','tang'].includes(key) ? typeof value !== 'boolean' : ['tuoi','canhGioi'].includes(key) ?
+            !Number.isInteger(value) || value < 0 || value > 200 : typeof value !== 'string' || value.length > 80)) ||
+        !['man','woman'].includes(traits.g)) throw Error('Đặc điểm chân dung không hợp lệ.');
+    const value = JSON.stringify(traits);
+    let index = known.get(value);
+    if (index === undefined) { index = d.a.length; known.set(value,index); d.a.push(value); }
+    d.n[id] = index;
+  }
+  if (JSON.stringify(d).length > 60000) {
+    for (const id of Object.keys(d.n)) if (id !== 'ta' && !ctx.run.npc[id]?.song) delete d.n[id];
+    const compact = [], indices = new Map();
+    for (const id of Object.keys(d.n)) {
+      const old = d.n[id];
+      if (!indices.has(old)) { indices.set(old,compact.length); compact.push(d.a[old]); }
+      d.n[id] = indices.get(old);
+    }
+    d.a = compact;
+  }
+}
 export function act(game, name, args, group) {
   const r = game.state.run;
   if (!Array.isArray(args) || args.length > 10 || !r || r.ketThuc) throw Error('Lệnh không hợp lệ.');
   game.clearError();
   mission.host(group);
-  if (name === 'modAction' && allowedMod(args[0], args[1])) game.modAction(...args);
+  if (name === 'modAction' && args[0] === 'chan_dung' && allowedMod(args[0],args[1])) {
+    game.act(ctx => {
+      if (args.length !== 3) throw Error('Lệnh ngoại hình không hợp lệ.');
+      portraitAction(ctx,args[1],args[2]);
+      if (r.thongBao !== undefined) ctx.run.thongBao = r.thongBao;
+      return 'khong_tick';
+    });
+  } else if (name === 'modAction' && allowedMod(args[0], args[1])) game.modAction(...args);
   else if (name === 'context') {
     const [path, method, params] = args;
     if (!Object.hasOwn(contextActions,path) || !contextActions[path].split(' ').includes(method) || !Array.isArray(params)) throw Error('Lệnh ngoài danh sách.');

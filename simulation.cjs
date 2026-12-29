@@ -24,6 +24,7 @@ module.exports = async function simulation() {
   const mod = await import(base+'main.js');
   const runtime = await api.start(base,read);
   const { tt } = runtime;
+  const { createDuel } = await import(pathToFileURL(path.join(__dirname,'pvp-engine.mjs')).href);
   if (tt.game.env.world.id !== '1678-fkz91w' || tt.gameVersion !== '0.3.6a') throw Error('Cần bản đồ gốc của game 0.3.6a.');
   if (!tt.game.mods.some(m => m.id === 'dao_lu_tuong_tro')) throw Error('Không nạp được nội dung Đa Duyên Đạo Lữ.');
   function upgrade(data) {
@@ -35,5 +36,5 @@ module.exports = async function simulation() {
     }
     return migrated;
   }
-  return { ...mod, ...runtime, upgrade, version: tt.gameVersion, map: tt.game.env.world.id };
+  return { ...mod, ...runtime, upgrade, duel:(host,guest)=>createDuel(tt,host,guest), version: tt.gameVersion, map: tt.game.env.world.id };
 };

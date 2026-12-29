@@ -27,6 +27,7 @@ adminGiftVassal adminReleaseVassal adminCutAlliance adminBetroth adminRenounceMa
 adminResign adminSuePeace adminPlot adminWarSpoils adminTakeWarLoot adminCloseWarLoot adminOpenFestival adminExpel invitePerson closeGateEnding
 finishRealmTale stepThroughGate setLootSkipKind adminBreakAway`.split(/\s+/));
 const actions = new Map([
+  ['chan_dung', new Set(['chon','giu'])],
   ['linh_dien_quan_gia', new Set(['roll','thue','dat_ds','gia_han','duoi'])],
   ['dao_lu_tuong_tro', new Set(['tang','chon','cam','ket','to_tinh','hoa_giai','cai_dat','v3_khao_sat',
     'v3_tb_doc','v3_luan_hoi','v3_chot','v3_tran','v3_tc','v3_auto','v3_lui'])],

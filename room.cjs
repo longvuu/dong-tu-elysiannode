@@ -2,6 +2,7 @@ const { ranking, snapshot, sameProfile } = require('./ranking.cjs');
 const createParty = require('./party.cjs');
 const createTrade = require('./trade.cjs');
 const createIncome = require('./income.cjs');
+const createPvp = require('./pvp.cjs');
 const { accounts, validAccounts, loginKey, rememberDevice } = require('./accounts.cjs');
 const spawn = 'slot.0200'; // Ngân Mộc Lý, thôn khởi đầu trên bản đồ gốc.
 const events = ['world.tong_mon_tuyen_do', 'world.dai_hoi_dau_gia', 'world.quy_thi', 'world.le_te_quan', 'world.ruoc_than'];
@@ -101,11 +102,12 @@ function room({ world, save, chatOptions, characters, engine }) {
     return game;
   };
   const context = { players, world, send, broadcast, save, keyOf, profileOf, gameOf, engine, publish };
-  let income;
-  const occupied = ws => players.get(ws)?.ready || board.busy() || income?.busy(ws);
+  let income, duel;
+  const occupied = ws => players.get(ws)?.ready || board.busy() || income?.busy(ws) || duel?.busy(ws);
   const party = createParty({...context, blocked:ws=>occupied(ws)||trade.busy(ws)});
   const trade = createTrade({...context, saveHold, blocked:ws=>occupied(ws)||party.busy(ws)});
-  income = createIncome({...context, blocked:ws=>players.get(ws)?.ready || board.busy() || party.busy(ws) || trade.busy(ws)});
+  income = createIncome({...context, blocked:ws=>players.get(ws)?.ready || board.busy() || party.busy(ws) || trade.busy(ws) || duel?.busy(ws)});
+  duel = createPvp({...context, blocked:ws=>players.get(ws)?.ready || board.busy() || party.busy(ws) || trade.busy(ws) || income.busy(ws)});
   const pendingFog = new Set();
   let boardPending = false;
   function notifyBoard() {
@@ -224,7 +226,7 @@ function room({ world, save, chatOptions, characters, engine }) {
     } else if (old.power !== p.power || old.stones !== p.stones) {
       notifyBoard();
     }
-    if (moved) party.move(ws);
+    if (moved) { party.move(ws); duel.move(ws); }
     sendSnapshot(ws,game,{type:'state',seq},packet);
     return true;
   }
@@ -337,7 +339,7 @@ function room({ world, save, chatOptions, characters, engine }) {
     const {name,slot,realm,xp,time} = p, id = ++serial;
     players.set(ws,{id,name,slot,realm,xp,time,ready:false,admin:s.admin});
     const {season,year,spawn,event,eventAt,map,version,veins} = world;
-    send(ws,{type:'welcome',id,capacity,now:Date.now(),state:{id:world.id,season,year,spawn,veins,event,eventAt,map,version,income:true}});
+    send(ws,{type:'welcome',id,capacity,now:Date.now(),state:{id:world.id,season,year,spawn,veins,event,eventAt,map,version,income:true,pvp:true}});
     sendSnapshot(ws,game,{type:'state'},packet);
     trade.join(ws);
     party.join(ws);
@@ -376,8 +378,14 @@ function room({ world, save, chatOptions, characters, engine }) {
     if (ws.bridge) return chat.has(ws) ? chat.receive(ws,msg) : chat.accept(ws,msg);
     const me = players.get(ws);
     if (!me) return join(ws,msg);
-    if (['act','party','trade','ready','start','exit'].includes(msg.type)) income.stop(ws,'Đã dừng để bạn thao tác.');
+    const cosmetic = msg.type === 'act' && msg.name === 'modAction' && Array.isArray(msg.args) && msg.args.length === 3 &&
+      msg.args[0] === 'chan_dung' && ['chon','giu'].includes(msg.args[1]);
+    if (!cosmetic && ['act','party','trade','ready','start','exit'].includes(msg.type)) {
+      income.stop(ws,'Đã dừng để bạn thao tác.');
+      if (!duel.busy(ws)) duel.move(ws);
+    }
     switch (msg.type) {
+      case 'pvp': return duel.receive(ws,msg);
       case 'income': return income.receive(ws,msg);
       case 'exit': return send(ws,{type:'saved'});
       case 'kick': {
@@ -393,15 +401,25 @@ function room({ world, save, chatOptions, characters, engine }) {
         if (!Number.isSafeInteger(msg.seq) || msg.seq !== (sessions.get(ws).seq || 0)+1) return ws.close(4003,'Sai lượt hành động.');
         sessions.get(ws).seq = msg.seq;
         const game = gameOf(ws), before = game.state;
-        if (me.ready) {
+        if (!cosmetic && me.ready) {
           me.ready = false;
           roster();
         }
-        if (party.fighting(ws) || party.busy(ws) && !party.mission(ws) || trade.busy(ws)) {
-          send(ws,{type:'line',line:'Hoàn tất giao dịch hoặc trận săn trước.'});
+        if (!cosmetic && (party.fighting(ws) || party.busy(ws) && !party.mission(ws) || trade.busy(ws) || duel.busy(ws))) {
+          send(ws,{type:'line',line:'Hoàn tất PvP, giao dịch hoặc trận săn trước.'});
           return sendSnapshot(ws,game,{type:'state',seq:msg.seq});
         }
         engine.act(game,msg.name,msg.args,party.mission(ws));
+        // Hai lệnh đã chặn ở host chỉ sửa chân dung: vẫn ghi bền vững và trả lỗi/seq,
+        // nhưng không mở đất, đồng bộ thế giới, tính lại hồ sơ hay chạy khung trợ chiến.
+        if (cosmetic) {
+          if (before.run === game.state.run && before.meta === game.state.meta) {
+            return sendSnapshot(ws,game,{type:'state',seq:msg.seq});
+          }
+          const packet = store(ws,game,profileOf(ws));
+          if (packet) sendSnapshot(ws,game,{type:'state',seq:msg.seq},packet);
+          return;
+        }
         if (!game.state.run.ketThuc) {
           locate(game.state.run.viTri,ws);
           engine.activate(game);
@@ -421,7 +439,7 @@ function room({ world, save, chatOptions, characters, engine }) {
         return;
       }
       case 'ready':
-        me.ready = msg.year === world.year && msg.ready === true && !trade.busy(ws) && !party.busy(ws) && engine.ready(gameOf(ws).state.run);
+        me.ready = msg.year === world.year && msg.ready === true && !trade.busy(ws) && !party.busy(ws) && !duel.busy(ws) && engine.ready(gameOf(ws).state.run);
         return roster();
       case 'start': if (msg.year === world.year) start(ws,me); return;
       case 'say':
@@ -437,6 +455,7 @@ function room({ world, save, chatOptions, characters, engine }) {
     const player = players.get(ws);
     if (player) {
       income.stop(ws,'',false);
+      duel.leave(ws);
       trade.leave(ws);
       party.leave(ws);
       board.leave(ws);

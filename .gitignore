@@ -12,6 +12,8 @@
 !/simulation.cjs
 !/trade.cjs
 !/income.cjs
+!/pvp.cjs
+!/pvp-engine.mjs
 !/package.json
 !/package-lock.json
 !/runtime/
