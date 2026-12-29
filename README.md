@@ -18,6 +18,12 @@ Dừng máy chủ, sao lưu toàn bộ trước khi đổi. Không cài lại pa
 
 Bật Auto Update của panel nếu tùy chọn này dùng `git pull` khi khởi động; hoặc dừng server, chạy `git pull --ff-only` rồi `npm ci --omit=dev` và khởi động lại. Không dùng chế độ xóa file không được Git quản lý. Các lần cập nhật mã cùng bản game không cần tải lại gói riêng. Khi đổi phiên bản game, cần bộ game tương ứng; giữ nguyên cấu hình quản trị.
 
+## Tự làm công · 3.6.1
+
+Từ 3.6.0, dừng host và ghi đè gói cập nhật 3.6.0 → 3.6.1, hoặc kéo nhánh này. Giữ nguyên dữ liệu và runtime game 0.3.6a. Cập nhật mod người chơi để hiện **Đồng Tu → Tự kiếm linh thạch**. Không cần tạo thế giới mới.
+
+Công việc mới dùng 0,5 năm/lượt, lương theo cấp công việc tại nơi và cảnh giới nhân vật, áp dụng độ khó. Máy chủ xử lý tối đa một lượt mỗi giây cho mỗi người; tối đa 100 lượt/kế hoạch. Giới hạn tiền công và thọ nguyên do host kiểm tra. Mỗi lượt được lưu trước khi thông báo kết quả. Rời phòng, thao tác khác, sự kiện, giao dịch hoặc trợ chiến sẽ dừng tự động; không chạy offline hoặc tự bật lại sau khi khởi động host.
+
 ## Ghi công
 
 **longvuu** — Đồng Tu. **Hải Quân** — Vạn Kiếp Tu Tiên, API và mod mẫu. **Thiên Huyên** — Linh Điền Quản Gia 1.1.0, Đa Duyên Đạo Lữ 1.5.2. **ChatGPT** — Tông Môn Mở Rộng 0.7.11. **Kdarknessk** — Vạn Kiếp Hub 1.1.3 trên client. Bản cộng đồng; quyền với từng phần thuộc về tác giả tương ứng. Nhánh này không phân phối bộ game, thông tin quản trị hoặc dữ liệu người chơi.

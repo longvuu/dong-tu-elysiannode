@@ -11,6 +11,7 @@
 !/server.cjs
 !/simulation.cjs
 !/trade.cjs
+!/income.cjs
 !/package.json
 !/package-lock.json
 !/runtime/

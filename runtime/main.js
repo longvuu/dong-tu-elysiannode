@@ -7,7 +7,7 @@ import { allowedMod, commands, contextActions } from './commands.js';
 let tt, mission, drafting;
 (window.tuTienMods ??= []).push({
   id: 'dong_tu',
-  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.0', author: 'longvuu',
+  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.1', author: 'longvuu',
   boot(api, mod) {
     tt = api;
     mission = missionCombat(api, mod);
@@ -102,6 +102,46 @@ export function blocked(r) {
 export function ready(r) {
   return !blocked(r) && r.nhanVat.tuoi + 1 < core('character/character').thoNguyenToiDa(r.nhanVat);
 }
+// Tiền công mới của Đồng Tu, dùng cùng đơn vị kinh tế và lượt thời gian gốc.
+export function incomeInfo(game) {
+  const r = game.state.run, n = r?.nhanVat;
+  const remaining = n ? core('character/character').thoNguyenToiDa(n) - n.tuoi : 0;
+  const unavailable = reason => ({reason,remaining,wage:0});
+  if (blocked(r) || game.stepping) return unavailable('Hãy kết thúc sự kiện hoặc trận đang làm.');
+  if (r.thongBao || r.thongBaoDai || r.noticeCouncil) return unavailable('Hãy đọc và đóng thông báo trước.');
+  if (n.thuongThe > 0) return unavailable('Hãy chữa thương trước khi làm công.');
+  const world = game.env.world, slot = world.slot(r.viTri), place = slot.dia_danh && world.place(slot.dia_danh);
+  if (r.oNoi !== r.viTri || !['thon','tran','thanh','kinh_do'].includes(place?.loai)) {
+    return unavailable('Vào một thôn, trấn, thành hoặc kinh đô rồi bật làm công.');
+  }
+  const wage = game.read(ctx => {
+    const scale = core('kernel/realms'), effects = core('kernel/effects');
+    const level = Math.min(n.canhGioi, core('kernel/context').jobLevel(ctx));
+    return Math.max(1, Math.floor(effects.stoneRewardAmount(ctx,18) * scale.standardStones(level) / scale.standardStones(0)));
+  });
+  if (!Number.isSafeInteger(n.linhThach + wage)) return unavailable('Số dư đã chạm giới hạn.');
+  return {wage,remaining,reason:''};
+}
+export function workIncome(game, reserve) {
+  const q = incomeInfo(game);
+  if (q.reason || q.remaining - 0.5 < reserve) return {paid:0,elapsed:0,line:q.reason || 'Đã giữ đủ mức thọ nguyên đã chọn.'};
+  const before = game.state.run;
+  let paid = 0;
+  game.clearError();
+  game.act(ctx => {
+    const sat = core('kernel/effects').sitCultivate(ctx,0.5,0.5,false,undefined,true);
+    if (!ctx.run.ketThuc && sat >= 0.5 - 1e-6) {
+      paid = q.wage;
+      core('kernel/effects').addStones(ctx,paid);
+      core('kernel/context').log(ctx,`Làm công Đồng Tu: nhận ${paid} linh thạch sau nửa năm.`);
+    }
+    return 'khong_tick';
+  });
+  tendFields(game,before);
+  const elapsed = game.state.run.nam - before.nam;
+  const line = game.state.error || incomeInfo(game).reason || (!paid ? 'Công việc bị gián đoạn, chưa nhận tiền công.' : '');
+  return {paid,elapsed,line};
+}
 export function cultivate(game, level) {
   if (!ready(game.state.run)) return false;
   const start = game.state.run.nam;
@@ -159,6 +199,12 @@ export function frame(group,run,request) {
   if (group.aid.battle && !run.tran) return request('endAid',{id:group.aid.id});
   mission.sync(group,{self:group.aid.owner,run},request);
 }
+function tendFields(game,before) {
+  const next = game.state.run;
+  if (next && !next.ketThuc && next.nam > before.nam && next.modData?.linh_dien_quan_gia?.nong) {
+    game.modAction('linh_dien_quan_gia','cham');
+  }
+}
 const counts = new Set(['useItem','usePendingItem','putInStorage','takeFromStorage','storeInSect','takeFromSect','discardItem','shopBuy','shopOrder','shopSell']);
 const amounts = new Set(['sectDonate','adminDeposit','adminWithdraw']);
 function validateCommand(name,args,r) {
@@ -200,10 +246,7 @@ export function act(game, name, args, group) {
     if (name === 'enterSeclusionAsync') game.enterSeclusion(args[0]);
     else game[name](...args);
   }
-  const next = game.state.run;
-  if (next && !next.ketThuc && next.nam > r.nam) {
-    if (next.modData?.linh_dien_quan_gia?.nong) game.modAction('linh_dien_quan_gia','cham');
-  }
+  tendFields(game,r);
 }
 export function transfer(game, row, out, incoming) {
   const r = game.state.run, old = r.modData.dong_tu.trade;

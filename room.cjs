@@ -1,6 +1,7 @@
 const { ranking, snapshot, sameProfile } = require('./ranking.cjs');
 const createParty = require('./party.cjs');
 const createTrade = require('./trade.cjs');
+const createIncome = require('./income.cjs');
 const { accounts, validAccounts, loginKey, rememberDevice } = require('./accounts.cjs');
 const spawn = 'slot.0200'; // Ngân Mộc Lý, thôn khởi đầu trên bản đồ gốc.
 const events = ['world.tong_mon_tuyen_do', 'world.dai_hoi_dau_gia', 'world.quy_thi', 'world.le_te_quan', 'world.ruoc_than'];
@@ -100,9 +101,11 @@ function room({ world, save, chatOptions, characters, engine }) {
     return game;
   };
   const context = { players, world, send, broadcast, save, keyOf, profileOf, gameOf, engine, publish };
-  const occupied = ws => players.get(ws)?.ready || board.busy();
+  let income;
+  const occupied = ws => players.get(ws)?.ready || board.busy() || income?.busy(ws);
   const party = createParty({...context, blocked:ws=>occupied(ws)||trade.busy(ws)});
   const trade = createTrade({...context, saveHold, blocked:ws=>occupied(ws)||party.busy(ws)});
+  income = createIncome({...context, blocked:ws=>players.get(ws)?.ready || board.busy() || party.busy(ws) || trade.busy(ws)});
   const pendingFog = new Set();
   let boardPending = false;
   function notifyBoard() {
@@ -334,10 +337,11 @@ function room({ world, save, chatOptions, characters, engine }) {
     const {name,slot,realm,xp,time} = p, id = ++serial;
     players.set(ws,{id,name,slot,realm,xp,time,ready:false,admin:s.admin});
     const {season,year,spawn,event,eventAt,map,version,veins} = world;
-    send(ws,{type:'welcome',id,capacity,now:Date.now(),state:{id:world.id,season,year,spawn,veins,event,eventAt,map,version}});
+    send(ws,{type:'welcome',id,capacity,now:Date.now(),state:{id:world.id,season,year,spawn,veins,event,eventAt,map,version,income:true}});
     sendSnapshot(ws,game,{type:'state'},packet);
     trade.join(ws);
     party.join(ws);
+    income.receive(ws,{op:'status'});
     send(ws,chat.status());
     calendar();
     roster();
@@ -372,7 +376,9 @@ function room({ world, save, chatOptions, characters, engine }) {
     if (ws.bridge) return chat.has(ws) ? chat.receive(ws,msg) : chat.accept(ws,msg);
     const me = players.get(ws);
     if (!me) return join(ws,msg);
+    if (['act','party','trade','ready','start','exit'].includes(msg.type)) income.stop(ws,'Đã dừng để bạn thao tác.');
     switch (msg.type) {
+      case 'income': return income.receive(ws,msg);
       case 'exit': return send(ws,{type:'saved'});
       case 'kick': {
         if (!me.admin) return send(ws,{type:'line',line:'Chỉ Admin được mời người chơi ra khỏi phòng.'});
@@ -430,6 +436,7 @@ function room({ world, save, chatOptions, characters, engine }) {
     if (ws.bridge) return chat.leave(ws);
     const player = players.get(ws);
     if (player) {
+      income.stop(ws,'',false);
       trade.leave(ws);
       party.leave(ws);
       board.leave(ws);

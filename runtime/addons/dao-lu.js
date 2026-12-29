@@ -1256,11 +1256,11 @@ const CSS_VN = `
 .vn-nhom .vn-nv{left:var(--vi-tri);right:auto;max-width:var(--rong-nv);--x:-50%}
 .vn-hop{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(980px,calc(100% - 24px));min-height:140px;box-sizing:border-box;
  background:var(--giay,#f0e9d6);border:1px solid var(--vien-muc,rgba(43,43,43,.55));border-radius:6px;padding:26px 26px 18px;
- box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 4px rgba(240,233,214,.9),inset 0 0 0 5px var(--vien-trong,rgba(43,43,43,.18));cursor:pointer}
+ box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 4px var(--giay,#f0e9d6),inset 0 0 0 5px var(--vien-trong,rgba(43,43,43,.18));cursor:pointer}
 .vn-ten{position:absolute;top:-17px;left:22px;padding:4px 18px;border-radius:3px;color:#fff8ea;font-weight:700;letter-spacing:.06em;font-size:16px;box-shadow:0 3px 8px rgba(0,0,0,.25)}
 .vn-chu{font-size:18px;line-height:1.7;min-height:3.4em;white-space:pre-wrap}
 .vn-chu.ke{font-style:italic;color:var(--muc-nhat,#6b6558)}
-.vn-chu.doan{font-style:italic;color:#7a4a3a}
+.vn-chu.doan{font-style:italic;color:var(--muc-nhat,#7a4a3a)}
 .vn-tiep{position:absolute;right:20px;bottom:10px;font-size:14px;color:var(--chu-do,#7a1f1a);animation:vn-nhay 1s infinite}
 @keyframes vn-nhay{50%{transform:translateY(3px);opacity:.5}}
 .vn-chon{position:absolute;left:50%;top:64px;bottom:190px;transform:translateX(-50%);display:flex;flex-direction:column;gap:10px;width:min(560px,calc(100% - 40px));
@@ -1268,20 +1268,22 @@ const CSS_VN = `
 /* căn giữa mà không cắt đầu khi tràn (justify-content:center sẽ cắt phần trên) */
 .vn-chon>button:first-child{margin-top:auto}.vn-chon>button:last-child{margin-bottom:auto}
 .vn-chon button{flex-shrink:0}
-.vn-chon button{font:inherit;font-size:17px;padding:12px 18px;text-align:left;cursor:pointer;color:var(--muc,#2b2b2b);background:rgba(240,233,214,.95);
+/* Nền và mực luôn lấy cùng bảng màu, kể cả khi bật Dạ Sắc. */
+.vn-chon button{font:inherit;font-size:17px;padding:12px 18px;text-align:left;cursor:pointer;color:var(--muc,#2b2b2b);background:var(--giay,#f0e9d6);
  border:1px solid var(--vien-muc,rgba(43,43,43,.55));border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.25);transition:background .15s,transform .15s}
-.vn-chon button:hover,.vn-chon button:focus-visible{background:#fff8ea;transform:translateX(4px);outline:none;border-color:var(--chu-do,#7a1f1a)}
+.vn-chon button:hover:not(:disabled),.vn-chon button:focus-visible{background:var(--ui-surface,#fff8ea);color:var(--muc,#2b2b2b);transform:translateX(4px);outline:none;border-color:var(--chu-do,#7a1f1a)}
 .vn-chon button:focus-visible{box-shadow:0 0 0 2px var(--chu-do,#7a1f1a),0 4px 14px rgba(0,0,0,.25)}
 .vn-chon small{display:block;font-size:13px;color:var(--muc-nhat,#6b6558);margin-top:2px}
 .vn-tren{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none;z-index:1}
-.vn-duyen{pointer-events:auto;background:rgba(240,233,214,.9);border:1px solid var(--vien-trong,rgba(43,43,43,.18));border-radius:4px;padding:6px 10px;font-size:13px;min-width:170px}
+.vn-duyen{pointer-events:auto;background:var(--giay,#f0e9d6);color:var(--muc,#2b2b2b);border:1px solid var(--vien-trong,rgba(43,43,43,.18));border-radius:4px;padding:6px 10px;font-size:13px;min-width:170px}
 .vn-duyen b{color:var(--chu-do,#7a1f1a)}
-.vn-ten-canh{background:rgba(240,233,214,.9);border:1px solid var(--vien-trong,rgba(43,43,43,.18));border-radius:4px;padding:6px 12px;font-size:14px;font-weight:700;color:var(--chu-do,#7a1f1a);min-width:0;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vn-thanh{height:6px;background:rgba(43,43,43,.12);border-radius:3px;margin-top:4px;overflow:hidden}
+.vn-ten-canh{background:var(--giay,#f0e9d6);border:1px solid var(--vien-trong,rgba(43,43,43,.18));border-radius:4px;padding:6px 12px;font-size:14px;font-weight:700;color:var(--chu-do,#7a1f1a);min-width:0;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vn-thanh{height:6px;background:var(--vien-trong,rgba(43,43,43,.12));border-radius:3px;margin-top:4px;overflow:hidden}
 .vn-thanh i{display:block;height:100%;background:linear-gradient(90deg,#c46a6a,#7a1f1a);transition:width .5s}
 .vn-nut{pointer-events:auto;display:flex;gap:6px;flex-shrink:0;margin-left:auto}
-.vn-nut button{font:inherit;font-size:13px;padding:6px 12px;min-height:34px;white-space:nowrap;cursor:pointer;background:rgba(240,233,214,.9);color:var(--muc,#2b2b2b);border:1px solid var(--vien-muc,rgba(43,43,43,.55));border-radius:4px}
-.vn-nut button:hover{background:#fff8ea}
+.vn-nut button{font:inherit;font-size:13px;padding:6px 12px;min-height:34px;white-space:nowrap;cursor:pointer;background:var(--giay,#f0e9d6);color:var(--muc,#2b2b2b);border:1px solid var(--vien-muc,rgba(43,43,43,.55));border-radius:4px}
+.vn-nut button:hover,.vn-nut button:focus-visible{background:var(--ui-surface,#fff8ea);color:var(--muc,#2b2b2b)}
+.vn-nut button:focus-visible{outline:2px solid var(--chu-do,#7a1f1a);outline-offset:2px}
 .vn-hoi{position:absolute;inset:60px 12px 12px;max-width:760px;margin:0 auto;background:var(--giay,#f0e9d6);border:1px solid var(--vien-muc,rgba(43,43,43,.55));border-radius:6px;padding:16px 20px;overflow-y:auto;box-shadow:0 10px 30px rgba(0,0,0,.4);user-select:text;z-index:2}
 .vn-hoi p{margin:0 0 10px;line-height:1.6}.vn-hoi b{margin-right:6px}
 .vn-cat{position:absolute;inset:0;z-index:3;background:#050505;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .9s;cursor:pointer}
