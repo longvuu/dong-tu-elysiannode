@@ -22,3 +22,5 @@
 !/runtime/addons/
 /runtime/addons/*
 !/runtime/addons/linh-dien.js
+!/runtime/addons/dao-lu.js
+!/runtime/addons/tong-mon.js

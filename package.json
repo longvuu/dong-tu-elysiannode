@@ -1,7 +1,7 @@
 {
   "name": "dong-tu-server",
   "private": true,
-  "version": "3.5.11",
+  "version": "3.6.0",
   "engines": {
     "node": ">=20"
   },

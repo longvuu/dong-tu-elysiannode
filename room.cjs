@@ -6,7 +6,8 @@ const spawn = 'slot.0200'; // Ngân Mộc Lý, thôn khởi đầu trên bản �
 const events = ['world.tong_mon_tuyen_do', 'world.dai_hoi_dau_gia', 'world.quy_thi', 'world.le_te_quan', 'world.ruoc_than'];
 const text = (s, max) => typeof s === 'string' && s.trim() && s.length <= max && !/[\x00-\x1f\x7f]/.test(s);
 const site = s => text(s, 128) && !Object.hasOwn(Object.prototype, s);
-const originOK = origin => !origin || /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin);
+const originOK = origin => !origin || origin === 'https://van-kiep-tu-tien.vuhaiquan2k1.workers.dev' ||
+  /^(?:https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?|capacitor:\/\/localhost)$/.test(origin);
 const fresh = () => ({ season: 3, id: crypto.randomUUID(), spawn, year: 1, sites: [], veins: {} });
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value);
 const pick = items => items[Math.floor(Math.random() * items.length)];
@@ -245,6 +246,11 @@ function room({ world, save, chatOptions, characters, engine }) {
     }
     const game = s.game = engine.create();
     engine.activate(game);
+    // Bản 0.3.5l cũng dùng save 13. Dùng bộ nạp gốc để bổ sung dữ liệu và dấu mod mới đúng một lần.
+    if (!data.run.mods?.some(m => m.id === 'dao_lu_tuong_tro')) {
+      if (!game.prepareRun(data.run, false, data.meta)) return ws.close(4011,'Không chuyển được kiếp cũ. Đã giữ nguyên bản lưu.');
+      delete s.loaded;
+    }
     game.store.setState({run:data.run,meta:data.meta});
     engine.sync(game,world);
     s.phase = 'join';
@@ -283,7 +289,7 @@ function room({ world, save, chatOptions, characters, engine }) {
     if (players.size >= capacity) return ws.close(4002,'Thế giới đã đầy.');
     const s = sessions.get(ws);
     if (!s) {
-      if (msg.type !== 'hello' || msg.protocol !== 8) return ws.close(4003,'Cần Đồng Tu 3.5.');
+      if (msg.type !== 'hello' || msg.protocol !== 9) return ws.close(4003,'Cần Đồng Tu 3.6.0 cho game 0.3.6a.');
       if (msg.version !== world.version) return ws.close(4005,`Máy chủ dùng game ${world.version}. Cần cùng phiên bản game.`);
       if (msg.map !== world.map) return ws.close(4005,`Cần bản đồ gốc ${world.map}. Tắt mod đổi bản đồ rồi tải lại.`);
       if (msg.world && msg.world !== world.id) return ws.close(4005,'Máy chủ đã đổi thế giới. Kiểm tra địa chỉ và nhập lại mật khẩu.');

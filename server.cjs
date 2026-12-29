@@ -74,13 +74,17 @@ if (world.characters) {
 }
 async function start() {
 const engine = await require('./simulation.cjs')();
-if (world.version === '0.3.5' && engine.version === '0.3.5l' && world.map === engine.map) {
+if (['0.3.5','0.3.5l'].includes(world.version) && engine.version === '0.3.6a' && world.map === engine.map) {
   // Giữ một bản nguyên vẹn, độc lập với .bak được cập nhật sau mỗi lần lưu.
-  const snapshot = fs.mkdtempSync(path.join(dir,'truoc-0.3.5l-'));
+  const snapshot = fs.mkdtempSync(path.join(dir,'truoc-0.3.6a-'));
   fs.copyFileSync(file,path.join(snapshot,path.basename(file)));
   fs.cpSync(folder,path.join(snapshot,path.basename(folder)),{recursive:true});
+  console.log('Đã sao lưu thế giới',world.version,'tại',snapshot);
+  const mods = engine.tt.mods.map(m => m.id).sort().join(', ');
+  for (const record of Object.values(world.records)) {
+    if (record.profile.mods === 'dong_tu, linh_dien_quan_gia') record.profile.mods = mods;
+  }
   world.version = engine.version;
-  console.log('Đã sao lưu thế giới 0.3.5 tại',snapshot);
 }
 const game = room({ world, save, characters, engine, chatOptions: {
   WebSocket, name: process.env.DT_NAME?.trim() || `Thiên giới ${port}`,

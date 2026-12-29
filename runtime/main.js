@@ -1,11 +1,13 @@
 import './addons/linh-dien.js';
+import './addons/dao-lu.js';
+import './addons/tong-mon.js';
 import { missionCombat } from './mission.js';
 import { allowedMod, commands, contextActions } from './commands.js';
 
 let tt, mission, drafting;
 (window.tuTienMods ??= []).push({
   id: 'dong_tu',
-  name: 'Đồng Tu · Bản đồ gốc', version: '3.5.8', author: 'longvuu',
+  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.0', author: 'longvuu',
   boot(api, mod) {
     tt = api;
     mission = missionCombat(api, mod);
@@ -157,7 +159,7 @@ export function frame(group,run,request) {
   if (group.aid.battle && !run.tran) return request('endAid',{id:group.aid.id});
   mission.sync(group,{self:group.aid.owner,run},request);
 }
-const counts = new Set(['useItem','usePendingItem','catKho','layKho','storeInSect','takeFromSect','vutVatPham','shopBuy','shopOrder','shopSell']);
+const counts = new Set(['useItem','usePendingItem','putInStorage','takeFromStorage','storeInSect','takeFromSect','discardItem','shopBuy','shopOrder','shopSell']);
 const amounts = new Set(['sectDonate','adminDeposit','adminWithdraw']);
 function validateCommand(name,args,r) {
   const qty = counts.has(name) ? args[1] : name === 'giftTo' ? args[2] : amounts.has(name) ? args[0] : undefined;
@@ -191,11 +193,11 @@ export function act(game, name, args, group) {
       return;
     }
     if (name === 'doAction' && !game.canDo(args[0])) throw Error('Không thể mở sự kiện ở đây.');
-    if ((['nhapDinh','nhapDinhAsync'].includes(name) || name === 'resume' && r.active?.id === 'ev.be_quan') && args[0] != null) {
+    if ((['enterSeclusion','enterSeclusionAsync'].includes(name) || name === 'resume' && r.active?.id === 'ev.be_quan') && args[0] != null) {
       const { nam, dan } = args[0];
       if (!Number.isFinite(nam) || nam < 0 || nam > 2000 || !Array.isArray(dan) || dan.length > 2) throw Error('Lựa chọn bế quan không hợp lệ.');
     }
-    if (name === 'nhapDinhAsync') game.nhapDinh(args[0]);
+    if (name === 'enterSeclusionAsync') game.enterSeclusion(args[0]);
     else game[name](...args);
   }
   const next = game.state.run;

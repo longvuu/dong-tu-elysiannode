@@ -7,6 +7,7 @@ module.exports = async function simulation() {
   if (fs.existsSync(path.join(__dirname,'build-runtime.cjs'))) require('./build-runtime.cjs');
   const { window } = new JSDOM('<!doctype html><body></body>', { url:'http://localhost:26880/', pretendToBeVisual:true });
   globalThis.window = window;
+  window.dongTuHost = true;
   for (const k of ['document','location','localStorage','sessionStorage','MutationObserver','Element','HTMLElement','HTMLCanvasElement','HTMLImageElement','HTMLInputElement','Image','Node','DOMParser','CustomEvent','Event','getComputedStyle','requestAnimationFrame','cancelAnimationFrame']) globalThis[k] = window[k];
   window.matchMedia = query => ({media:query, matches:false});
   globalThis.matchMedia = window.matchMedia;
@@ -23,13 +24,14 @@ module.exports = async function simulation() {
   const mod = await import(base+'main.js');
   const runtime = await api.start(base,read);
   const { tt } = runtime;
-  if (tt.game.env.world.id !== '1678-fkz91w' || tt.gameVersion !== '0.3.5l') throw Error('Cần bản đồ gốc của game 0.3.5l.');
+  if (tt.game.env.world.id !== '1678-fkz91w' || tt.gameVersion !== '0.3.6a') throw Error('Cần bản đồ gốc của game 0.3.6a.');
+  if (!tt.game.mods.some(m => m.id === 'dao_lu_tuong_tro')) throw Error('Không nạp được nội dung Đa Duyên Đạo Lữ.');
   function upgrade(data) {
     if (data.run.version === 13 && data.meta.version === 13) return data;
     const { packSave, unpackSave } = tt.core['kernel/save'];
     const migrated = unpackSave(packSave(data.meta,data.run));
     if (!migrated?.run || migrated.run.seed !== data.run.seed || migrated.run.version !== 13 || migrated.meta.version !== 13) {
-      throw Error('Không chuyển được bản lưu nhân vật lên game 0.3.5l.');
+      throw Error('Không chuyển được bản lưu nhân vật lên game 0.3.6a.');
     }
     return migrated;
   }
