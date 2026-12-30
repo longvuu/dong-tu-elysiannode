@@ -10,11 +10,11 @@
 
 ## Nâng host 3.6.7 hoặc 3.6.8 lên 3.6.9 bằng ZIP
 
-Dùng **`Dong-Tu-Elysian-3.6.7-len-3.6.9.zip`** do chủ dự án cung cấp riêng. Đây là gói cập nhật cho host đã cài từ 3.6.7, không phải gói cài mới; không đăng ZIP lên GitHub vì có runtime game riêng.
+Dùng **`Dong-Tu-Elysian-3.6.7-len-3.6.9.zip`** do chủ dự án cung cấp riêng. ZIP chỉ chứa file mới hoặc khác nội dung so với host 3.6.7; không kèm lại file giữ nguyên. Đây không phải gói cài mới; không đăng ZIP lên GitHub vì có runtime game riêng.
 
 1. **Stop** host trên Elysian và tải bản sao lưu toàn bộ về máy.
-2. Upload ZIP vào thư mục đang chứa `index.js`, giải nén **gộp và ghi đè các file chương trình** ngay tại đó, không tạo thêm thư mục lồng. Gộp `runtime/` và `node_modules/`, không xóa hay thay cả thư mục.
-3. Gói đã kèm mã host 3.6.9, runtime game 0.3.6f và dependencies. Gói **không có `admin.json`, thế giới, tài khoản, nhân vật, mã thế giới, cấu hình hoặc TLS**: giữ nguyên các file đó và biến môi trường `DT_DATA` đang dùng. Không dùng gói cài mới hoặc `dong-tu-elysian-private.zip` để ghi đè quản trị cũ. **Không Reset/Reinstall Server.**
+2. Upload ZIP vào thư mục đang chứa `index.js`, giải nén **gộp và ghi đè các file chương trình** ngay tại đó, không tạo thêm thư mục lồng. Giữ mọi file không có trong ZIP; không xóa hay thay cả thư mục `runtime/` hoặc `node_modules/`.
+3. Gói cập nhật các file cần đổi lên host 3.6.9 / runtime game 0.3.6f; dependencies và tài nguyên không đổi tiếp tục dùng bản có sẵn. Gói **không có `admin.json`, thế giới, tài khoản, nhân vật, mã thế giới, cấu hình hoặc TLS**: giữ nguyên các file đó và biến môi trường `DT_DATA` đang dùng. Không dùng gói cài mới hoặc `dong-tu-elysian-private.zip` để ghi đè quản trị cũ. **Không Reset/Reinstall Server.**
 4. Start host. Lần đầu chuyển game, host tự tạo thư mục sao lưu `truoc-0.3.6f-…` trước khi nâng dữ liệu. Người chơi cập nhật client lên **Đồng Tu 3.6.9 / game 0.3.6f**, đăng nhập bằng tài khoản cũ.
 
 ## Chuyển từ ZIP hoặc cập nhật
