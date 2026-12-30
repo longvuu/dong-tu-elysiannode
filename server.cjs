@@ -74,9 +74,9 @@ if (world.characters) {
 }
 async function start() {
 const engine = await require('./simulation.cjs')();
-if (['0.3.5','0.3.5l'].includes(world.version) && engine.version === '0.3.6a' && world.map === engine.map) {
+if (['0.3.5','0.3.5l','0.3.6','0.3.6a','0.3.6b','0.3.6c','0.3.6d','0.3.6e'].includes(world.version) && engine.version === '0.3.6f' && world.map === engine.map) {
   // Giữ một bản nguyên vẹn, độc lập với .bak được cập nhật sau mỗi lần lưu.
-  const snapshot = fs.mkdtempSync(path.join(dir,'truoc-0.3.6a-'));
+  const snapshot = fs.mkdtempSync(path.join(dir,'truoc-0.3.6f-'));
   fs.copyFileSync(file,path.join(snapshot,path.basename(file)));
   fs.cpSync(folder,path.join(snapshot,path.basename(folder)),{recursive:true});
   console.log('Đã sao lưu thế giới',world.version,'tại',snapshot);

@@ -398,21 +398,55 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
     tt.on('notice', ({ text }) => { if (typeof text === 'string' && text.startsWith('Linh nông')) tt.ui.toast(text); });
     cham();
 
+    if (typeof document !== 'undefined' && !document.getElementById(`${ID}-css`)) {
+      const style = document.createElement('style');
+      style.id = `${ID}-css`;
+      style.textContent = `
+        .dt-linh-dien{min-width:0;max-width:100%;color:var(--ui-ink,var(--muc));line-height:1.5;overflow-wrap:anywhere}
+        .dt-linh-dien *{box-sizing:border-box;min-width:0;max-width:100%}
+        .dt-linh-dien .ld-card{display:grid;gap:10px;padding:14px;margin:0 0 14px;border:1px solid var(--ui-line,var(--vien-hud));border-radius:12px;background:var(--ui-panel,var(--nen-hud))}
+        .dt-linh-dien .ld-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:4px 12px;padding:7px 0;border-bottom:1px solid var(--ui-line-inner,var(--vien-trong))}
+        .dt-linh-dien .ld-card-title{margin:0 0 4px;font:inherit;font-size:18px;font-weight:700;line-height:1.4;color:var(--ui-ink,var(--muc))}
+        .dt-linh-dien .ld-row>:first-child{font-size:13px;color:var(--ui-ink-soft,var(--muc-nhat))}
+        .dt-linh-dien .ld-row>:last-child{white-space:normal;text-align:right;color:var(--ui-ink,var(--muc));line-height:1.5}
+        .dt-linh-dien .ld-candidate{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:12px 0;padding:14px;border:1px solid var(--ui-line,var(--vien-hud));border-radius:12px;background:var(--ui-panel,var(--nen-hud))}
+        .dt-linh-dien .ld-candidate-desc{flex:1 1 14rem;display:grid;gap:4px}
+        .dt-linh-dien .ld-candidate-name{font-size:17px;line-height:1.4}
+        .dt-linh-dien .ld-candidate-meta{font-size:13px;color:var(--ui-ink-soft,var(--muc-nhat))}
+        .dt-linh-dien :is(button,input:not([type=checkbox]),select){min-height:40px;font:inherit;white-space:normal;overflow-wrap:anywhere;color:var(--ui-ink,var(--muc));background:var(--ui-surface,var(--nen-hud));border-color:var(--ui-line-strong,var(--vien-hud));border-radius:8px}
+        .dt-linh-dien input[type=checkbox]{accent-color:var(--ui-jade,var(--ngoc-luc))}
+        .dt-linh-dien :is(button,input,select):focus-visible{outline:2px solid var(--ui-accent,var(--chu-do));outline-offset:2px}
+        .dt-linh-dien :is(button,input,select):disabled{color:var(--ui-muted,var(--muc-nhat));opacity:1;cursor:not-allowed}
+        @media(max-width:480px){.dt-linh-dien .ld-row{grid-template-columns:minmax(0,1fr)}.dt-linh-dien .ld-row>:last-child{text-align:left}.dt-linh-dien .ld-candidate>button{width:100%}.dt-linh-dien .ld-card,.dt-linh-dien .ld-candidate{padding:12px}}
+        @media(pointer:coarse),(max-width:650px){.dt-linh-dien :is(button,input:not([type=checkbox]),select){min-height:44px}.dt-linh-dien :is(input:not([type=checkbox]),select){font-size:16px}}
+      `;
+      document.head.append(style);
+    }
+
     mod.ui.addPanel({
       id: 'quan_gia',
       title: 'Linh Điền Quản Gia',
       mount(el, tt) {
         el.classList.add('dt-linh-dien');
         const kit = tt.ui.kit;
+        const row = (options) => {
+          const el = kit.row(options);
+          el.classList.add('ld-row');
+          return el;
+        };
         const G = taoG(tt);
         const tenVat = (ctx, id) => G.item(ctx, id)?.ten ?? id;
 
         function veMot(ctx, slot, d) {
-          const box = document.createElement('div');
+          const box = document.createElement('section');
+          box.className = 'ld-card';
           const dp = G.dp(ctx, slot);
           const f = d.nong?.[slot];
           const nam = ctx.run.nam;
-          box.append(kit.section({ title: G.tenNoi(ctx, slot) }));
+          const title = document.createElement('h3');
+          title.className = 'ld-card-title';
+          title.textContent = G.tenNoi(ctx, slot);
+          box.append(title);
           if (!f) {
             box.append(kit.richText({ text: 'Chưa có linh nông.' }));
             box.append(kit.button({ text: 'Thuê linh nông', kind: 'chinh', onClick: () => moThue(slot) }));
@@ -420,17 +454,17 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
           }
           const luong = LUONG[f.cg];
           const quy = Math.floor(dp.formationFund ?? 0);
-          box.append(kit.row({ label: 'Linh nông', value: `${f.ten} · ${CANH_GIOI[f.cg]}` }));
-          box.append(kit.row({ label: 'Rút ngắn của linh nông', value: `${f.pct}% · trồng tới phẩm ${PHAM[phamToiDa(f.cg)]}` }));
-          box.append(kit.row({ label: 'Lương', value: `${luong} linh thạch / năm · đã trả tới năm ${Math.floor(f.traDen)}` }));
-          box.append(kit.row({ label: 'Quỹ trận nhãn', value: `${quy} linh thạch (đủ lương ${Math.floor(quy / luong)} năm, trận cũng ăn quỹ này)` }));
+          box.append(row({ label: 'Linh nông', value: `${f.ten} · ${CANH_GIOI[f.cg]}` }));
+          box.append(row({ label: 'Rút ngắn của linh nông', value: `${f.pct}% · trồng tới phẩm ${PHAM[phamToiDa(f.cg)]}` }));
+          box.append(row({ label: 'Lương', value: `${luong} linh thạch / năm · đã trả tới năm ${Math.floor(f.traDen)}` }));
+          box.append(row({ label: 'Quỹ trận nhãn', value: `${quy} linh thạch (đủ lương ${Math.floor(quy / luong)} năm, trận cũng ăn quỹ này)` }));
           if (f.dung) {
             box.append(kit.badge({ text: `Ngừng việc: chờ gia hạn tới năm ${Math.floor(f.dung.han)}`, tone: 'red' }));
             box.append(kit.button({ text: 'Gia hạn (trả lương còn nợ từ quỹ)', kind: 'chinh', onClick: () => act('gia_han', { slot }) }));
           } else if (f.khoDay) box.append(kit.badge({ text: 'Kho động phủ đầy, ngừng thu', tone: 'red' }));
           else box.append(kit.badge({ text: 'Đang làm', tone: 'green' }));
           const tl = namTinhLai(f);
-          box.append(kit.row({
+          box.append(row({
             label: 'Chăm lại cây cũ',
             value: tl === undefined ? 'đã chăm' : `năm ${lamTron(tl, 1)} (làm đủ ${NAM_TINH_LAI[f.cg]} năm), cây cũ còn lại × (1 − giảm)`,
           }));
@@ -439,7 +473,7 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
           box.append(kit.richText({ text: `Linh điền ${dp.linhDien.length} / ${G.fieldBeds(dp)} luống · kho ${Object.keys(dp.kho).length} / ${G.khoSucChua(dp)} ô · đã thu ${f.daThu ?? 0} cây` }));
           for (const l of dp.linhDien) {
             const con = l.chinNam - nam;
-            box.append(kit.row({ label: `${tenVat(ctx, l.item)}${l.lnqg ? '' : ' (cây cũ)'}`, value: con <= 0 ? 'đã chín' : `còn ${lamTron(con, 1)} năm` }));
+            box.append(row({ label: `${tenVat(ctx, l.item)}${l.lnqg ? '' : ' (cây cũ)'}`, value: con <= 0 ? 'đã chín' : `còn ${lamTron(con, 1)} năm` }));
           }
 
           // Danh sách trồng: linh dược trong kho + loại đã chọn
@@ -494,17 +528,20 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
                 const ds = d.ungVien?.[slot] ?? [];
                 el.append(kit.richText({ text: `Linh thạch trong túi: ${tt.state().run?.nhanVat.linhThach ?? 0}. Tiền thuê = trả trước lương nhiều năm.` }));
                 ds.forEach((uv, idx) => {
-                  const hang = document.createElement('div');
-                  hang.style.display = 'flex';
-                  hang.style.alignItems = 'center';
-                  hang.style.justifyContent = 'space-between';
-                  hang.style.gap = '8px';
-                  hang.style.margin = '6px 0';
+                  const hang = document.createElement('article');
+                  hang.className = 'ld-candidate';
                   const mo = document.createElement('div');
-                  mo.append(kit.richText({
-                    text: `${uv.ten} · ${CANH_GIOI[uv.cg]} · rút ngắn ${uv.pct}% · tới phẩm ${PHAM[phamToiDa(uv.cg)]} · ` +
-                      `lương ${LUONG[uv.cg]} linh thạch / năm · chờ gia hạn ${NAM_CHO_GIA_HAN[uv.cg]} năm`,
-                  }));
+                  mo.className = 'ld-candidate-desc';
+                  const name = document.createElement('strong');
+                  name.className = 'ld-candidate-name';
+                  name.textContent = uv.ten;
+                  const skill = document.createElement('div');
+                  skill.className = 'ld-candidate-meta';
+                  skill.textContent = `${CANH_GIOI[uv.cg]} · rút ngắn ${uv.pct}% · tới phẩm ${PHAM[phamToiDa(uv.cg)]}`;
+                  const wage = document.createElement('div');
+                  wage.className = 'ld-candidate-meta';
+                  wage.textContent = `Lương ${LUONG[uv.cg]} linh thạch / năm · chờ gia hạn ${NAM_CHO_GIA_HAN[uv.cg]} năm`;
+                  mo.append(name, skill, wage);
                   hang.append(mo);
                   hang.append(kit.button({
                     text: `Thuê (${phiThue(uv.cg)} linh thạch, ${NAM_TRA_TRUOC[uv.cg]} năm)`, kind: 'chinh',
@@ -536,7 +573,7 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
             for (const slot of khac) {
               const f = d.nong[slot];
               const dp = G.dp(ctx, slot);
-              el.append(kit.row({
+              el.append(row({
                 label: G.tenNoi(ctx, slot),
                 value: `${f.ten} · ${CANH_GIOI[f.cg]} · ${f.dung ? `ngừng, gia hạn trước năm ${Math.floor(f.dung.han)}` : f.khoDay ? 'kho đầy' : 'đang làm'} · ` +
                   `${dp?.linhDien.length ?? 0} luống · quỹ ${Math.floor(dp?.formationFund ?? 0)}`,

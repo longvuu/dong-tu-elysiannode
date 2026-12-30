@@ -25,14 +25,18 @@ module.exports = async function simulation() {
   const runtime = await api.start(base,read);
   const { tt } = runtime;
   const { createDuel } = await import(pathToFileURL(path.join(__dirname,'pvp-engine.mjs')).href);
-  if (tt.game.env.world.id !== '1678-fkz91w' || tt.gameVersion !== '0.3.6a') throw Error('Cần bản đồ gốc của game 0.3.6a.');
+  const saveVersion = tt.core['kernel/state'].SAVE_VERSION;
+  if (tt.game.env.world.id !== '1678-fkz91w' || tt.gameVersion !== '0.3.6f' || saveVersion !== 13) throw Error('Cần bản đồ gốc và cấu trúc bản lưu của game 0.3.6f.');
   if (!tt.game.mods.some(m => m.id === 'dao_lu_tuong_tro')) throw Error('Không nạp được nội dung Đa Duyên Đạo Lữ.');
   function upgrade(data) {
-    if (data.run.version === 13 && data.meta.version === 13) return data;
+    // Game 0.3.6f vẫn dùng save 13 nhưng có sửa dữ liệu cũ ngay trong migrate.
+    // Đọc qua bộ nạp gốc trên bản sao tuần tự hóa; lỗi thì giữ nguyên bản lưu của host.
     const { packSave, unpackSave } = tt.core['kernel/save'];
     const migrated = unpackSave(packSave(data.meta,data.run));
-    if (!migrated?.run || migrated.run.seed !== data.run.seed || migrated.run.version !== 13 || migrated.meta.version !== 13) {
-      throw Error('Không chuyển được bản lưu nhân vật lên game 0.3.6a.');
+    if (!migrated?.run || migrated.run.seed !== data.run.seed || migrated.run.kiep !== data.run.kiep ||
+        migrated.run.banDo !== data.run.banDo || migrated.meta.kiep !== data.meta.kiep ||
+        migrated.run.version !== saveVersion || migrated.meta.version !== saveVersion) {
+      throw Error('Không chuyển được bản lưu nhân vật lên game 0.3.6f.');
     }
     return migrated;
   }

@@ -79,19 +79,20 @@ export function missionCombat(tt, mod) {
     }
     return original(ctx, action);
   });
-  patch('turn', 'luotAI', original => (s, u) => {
+  patch('turn', 'moLuotAI', original => (s, u) => {
     if (!remote(u)) return original(s, u);
     const action = orderFor(s, u);
-    const api = tt.core['combat/turn'];
-    const phase = api.moLuotAI(s, u);
-    if (phase === 'bo') return;
-    if (phase === 'danh' && action) {
-      let target = s.dich.find(d => d.ma === action.target && d.khiHuyet > 0);
-      const skill = u.chieu[action.skill];
-      if (skill) target = api.buocAI(s, u, skill.id, target);
-      if (!s.ketThuc && u.khiHuyet > 0) api.buocAI(s, u, 'quyen', target);
-    }
-    api.dongLuotAI(s, u);
+    const skill = action && u.chieu[action.skill];
+    const plan = action ? skill ? [skill.id, 'quyen'] : ['quyen'] : [];
+    const target = action && s.dich.find(d => d.ma === action.target && d.khiHuyet > 0)?.ma;
+    // Giữ nguyên luotAI của 0.3.6f: Khuynh tâm, trận pháp, Cuồng nộ và cuối lượt.
+    u.keHoach = plan;
+    u.yDinhMucTieu = target;
+    const phase = original(s, u);
+    // Nhanh nhẹn có thể tự lập lại ý định trong bước mở lượt, nhưng không đổi lệnh đã nộp.
+    u.keHoach = plan;
+    u.yDinhMucTieu = target;
+    return phase;
   });
 
   function reset() {

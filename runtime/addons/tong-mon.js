@@ -1,4 +1,4 @@
-// Tông Môn Mở Rộng · Đồng Tu · Vạn Kiếp Tu Tiên 0.3.6a
+// Tông Môn Mở Rộng · Đồng Tu · Vạn Kiếp Tu Tiên 0.3.6f
 const ID = 'tong_mon_mo_rong';
 const DEFAULTS = { toc_do: 'vua', mo_rong: true, suc_chua: 'x100', tu_cap: '2', quyen_tong_chu: true };
 const VAULT_CAP = 1000;
@@ -231,7 +231,7 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
           for (const offer of view.offers) if (offer.treasuryStones != null) offer.unitPrice = offer.treasuryStones = 0;
         }
         return view;
-      }, { expect: 'f40d75a8' });
+      }, { expect: '713097ef' });
 
       mod.patch('core/progress/sect_storage', 'takeFromSect', original => (ctx, id, qty = 1) => {
         const tm = ctx.run.tongMon;
@@ -542,17 +542,17 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
       const p = document.createElement('div');
       p.textContent = text == null ? '' : String(text);
       if (cls) p.className = cls;
-      p.style.cssText = 'margin:3px 0;line-height:1.5;white-space:normal;';
+      p.style.cssText = 'margin:3px 0;line-height:1.5;white-space:normal;overflow-wrap:anywhere;';
       parent.append(p);
       return p;
     }
 
     function addCard(parent, title, body) {
-      const card = document.createElement('div');
-      card.style.cssText = 'border:1px solid var(--vien-hud);border-radius:8px;padding:10px;margin:8px 0;background:var(--nen-hud);';
-      const h = document.createElement('div');
+      const card = document.createElement('section');
+      card.className = 'tm-card';
+      const h = document.createElement('h3');
+      h.className = 'tm-card-title';
       h.textContent = title;
-      h.style.cssText = 'font-weight:700;margin-bottom:6px;color:var(--muc);';
       card.append(h);
       if (body) addText(card, body, 'hud-phu');
       parent.append(card);
@@ -620,7 +620,7 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
       const council = addCard(el, 'Hội đồng trưởng lão', `Kỳ nghị sự: ${fmt(view.council.year)} · Kỳ tiếp theo: năm ${fmt(view.council.next)} · Việc đang chờ: ${fmt(view.council.open)}`);
       for (const m of (view.council.matters || []).slice(0, 8)) {
         const line = document.createElement('div');
-        line.style.cssText = 'padding:6px 0;border-top:1px solid var(--vien-hud);';
+        line.style.cssText = 'padding:6px 0;border-top:1px solid var(--ui-line,var(--vien-hud));';
         addText(line, m.name || m.title || m.id || 'Việc nghị sự');
         if (m.block) addText(line, `Chưa thể xử lý: ${m.block}`, 'hud-phu');
         else for (const c of m.choices) {
@@ -644,7 +644,7 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
       if (!cases.length) addText(familyLaw, 'Không có vụ việc thân thuộc đang chờ giải quyết.', 'hud-phu');
       for (const c of cases) {
         const row = document.createElement('div');
-        row.style.cssText = 'border-top:1px solid var(--vien-hud);padding:8px 0;';
+        row.style.cssText = 'border-top:1px solid var(--ui-line,var(--vien-hud));padding:8px 0;';
         addText(row, `${c.name} · ${c.severity === 'major' ? 'Lỗi nghiêm trọng — cần quyết định trước khi thi hành' : 'Đã xét xử — có quyền kháng nghị'}`);
         addText(row, `Vi phạm: ${c.offense} · Năm ${c.year} · ${c.sentence || ''}`, 'hud-phu');
         const actions = node('div', row, 'tm-row');
@@ -664,7 +664,7 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
       const offices = addCard(el, 'Nhân sự và chức vụ', 'Có thể bổ nhiệm hoặc bãi chức bằng danh sách ứng viên hợp lệ của game.');
       for (const office of (view.offices || [])) {
         const row = document.createElement('div');
-        row.style.cssText = 'padding:8px 0;border-top:1px solid var(--vien-hud);';
+        row.style.cssText = 'padding:8px 0;border-top:1px solid var(--ui-line,var(--vien-hud));';
         addText(row, `${office.name}${office.holder ? ` — hiện tại: ${office.holder.name}` : ' — đang khuyết'}`);
         const options = [{ value: '', label: '— Bãi chức / chưa bổ nhiệm —' }, ...(office.options || []).map(o => ({ value: o.id, label: `${o.name}${o.holds ? ` (đang giữ ${o.holds})` : ''} · hệ số ${Number(o.coef).toFixed(1)}` }))];
         let selectedId = office.holder?.id || '';
@@ -679,7 +679,7 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
       const policies = addCard(el, 'Chính sách tông môn', 'Điều chỉnh các chính sách có sẵn. Một số chính sách chỉ được đổi một lần trong mỗi kỳ nghị sự.');
       for (const p of (view.policies || [])) {
         const row = document.createElement('div');
-        row.style.cssText = 'padding:8px 0;border-top:1px solid var(--vien-hud);';
+        row.style.cssText = 'padding:8px 0;border-top:1px solid var(--ui-line,var(--vien-hud));';
         addText(row, `${p.name} · hiện tại: ${p.levels?.[p.level]?.name ?? p.level}`);
         const opts = (p.levels || []).map((v, i) => ({ value: String(i), label: v.name || `Mức ${i + 1}` }));
         let selectedLevel = String(p.level);
@@ -695,9 +695,9 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
       const works = addCard(el, 'Công trình tông môn', 'Nâng cấp theo danh sách công trình mà game gốc cho phép.');
       for (const w of (view.works || [])) {
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--vien-hud);';
+        row.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--ui-line,var(--vien-hud));';
         const label = document.createElement('div');
-        label.style.flex = '1';
+        label.style.flex = '1 1 12rem';
         label.textContent = `${w.name}: cấp ${w.level}/${w.max}${w.building ? ` · đang xây đến cấp ${w.building.level}, còn ${w.building.yearsLeft} năm` : ''}`;
         row.append(label);
         row.append(kit.button({ text: 'Nâng cấp', kind: 'nho', disabled: !!w.block || !!w.building, tip: w.block || '', onClick: () => {
@@ -919,17 +919,25 @@ if (typeof window !== 'undefined' && !window.tuTienMods?.some(m => m.id === ID))
     function mount(el, vault) {
       const root = node('div', el, 'dt-tong-mon');
       node('style', root).textContent = `
-        .dt-tong-mon{min-width:0;max-width:100%;overflow-wrap:anywhere;line-height:1.45}
+        .dt-tong-mon{min-width:0;max-width:100%;overflow-wrap:anywhere;line-height:1.45;color:var(--ui-ink,var(--muc))}
         .dt-tong-mon *{box-sizing:border-box;max-width:100%;min-width:0}
         .dt-tong-mon .tm-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
-        .dt-tong-mon :is(input,select,.tm-tile){color:inherit;background:var(--nen-hud);border:1px solid var(--vien-hud);border-radius:8px;padding:7px}
+        .dt-tong-mon .tm-card{margin:12px 0;padding:14px;border:1px solid var(--ui-line,var(--vien-hud));border-radius:12px;background:var(--ui-panel,var(--nen-hud))}
+        .dt-tong-mon .tm-card-title{margin:0 0 10px;padding:0 0 8px;border-bottom:1px solid var(--ui-line-inner,var(--vien-trong));font:inherit;font-size:16px;font-weight:700;line-height:1.4;color:var(--ui-ink,var(--muc))}
+        .dt-tong-mon :is(input,select,.tm-tile){color:var(--ui-ink,var(--muc));background:var(--ui-surface,var(--nen-hud));border:1px solid var(--ui-line-strong,var(--vien-hud));border-radius:8px;padding:7px}
+        .dt-tong-mon :is(option,optgroup){color:var(--ui-ink,var(--muc));background:var(--ui-surface,var(--nen-hud))}
+        .dt-tong-mon input::placeholder{color:var(--ui-muted,var(--muc-nhat));opacity:1}
         .dt-tong-mon :is(input,select){font:inherit;width:100%;min-height:40px;margin:3px 0;flex:1 1 9rem}
         .dt-tong-mon input[type=number]{flex-basis:5rem}
-        .dt-tong-mon :is(button,summary){cursor:pointer;white-space:normal;touch-action:manipulation}
+        .dt-tong-mon :is(button,summary){min-height:40px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation}
+        .dt-tong-mon :is(button,input,select,summary):focus-visible{outline:2px solid var(--ui-accent,var(--chu-do));outline-offset:2px}
+        .dt-tong-mon :is(button,input,select):disabled{color:var(--ui-muted,var(--muc-nhat));opacity:1;cursor:not-allowed}
+        .dt-tong-mon .hud-phu{color:var(--ui-ink-soft,var(--muc-nhat))}
         .dt-tong-mon summary{padding:10px 0}
         .dt-tong-mon .tm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,102px),1fr));gap:6px}
         .dt-tong-mon .tm-tile{font:inherit;text-align:center}
-        .dt-tong-mon .tm-tile[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px}
+        .dt-tong-mon .tm-tile[aria-pressed=true]{background:var(--ui-surface,var(--nen-hud));border-color:var(--ui-accent,var(--chu-do));box-shadow:inset 0 0 0 1px var(--ui-accent,var(--chu-do))}
+        .dt-tong-mon .tm-tile:hover{border-color:var(--ui-accent,var(--chu-do))}
         @media(pointer:coarse),(max-width:650px){.dt-tong-mon :is(button,summary,select,input){min-height:44px}.dt-tong-mon :is(select,input){font-size:16px}}
       `;
       const nav = node('div', root, 'tm-row');

@@ -7,7 +7,7 @@ import { allowedMod, commands, contextActions } from './commands.js';
 let tt, mission, drafting;
 (window.tuTienMods ??= []).push({
   id: 'dong_tu',
-  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.3', author: 'longvuu',
+  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.9', author: 'longvuu',
   boot(api, mod) {
     tt = api;
     mission = missionCombat(api, mod);

@@ -294,7 +294,7 @@ function room({ world, save, chatOptions, characters, engine }) {
     if (players.size >= capacity) return ws.close(4002,'Thế giới đã đầy.');
     const s = sessions.get(ws);
     if (!s) {
-      if (msg.type !== 'hello' || msg.protocol !== 9) return ws.close(4003,'Cần Đồng Tu 3.6.0 cho game 0.3.6a.');
+      if (msg.type !== 'hello' || msg.protocol !== 9) return ws.close(4003,`Cần giao thức Đồng Tu 9 cho game ${world.version}.`);
       if (msg.version !== world.version) return ws.close(4005,`Máy chủ dùng game ${world.version}. Cần cùng phiên bản game.`);
       if (msg.map !== world.map) return ws.close(4005,`Cần bản đồ gốc ${world.map}. Tắt mod đổi bản đồ rồi tải lại.`);
       if (msg.world && msg.world !== world.id) return ws.close(4005,'Máy chủ đã đổi thế giới. Kiểm tra địa chỉ và nhập lại mật khẩu.');
