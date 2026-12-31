@@ -85,7 +85,7 @@ export function missionCombat(tt, mod) {
     const skill = action && u.chieu[action.skill];
     const plan = action ? skill ? [skill.id, 'quyen'] : ['quyen'] : [];
     const target = action && s.dich.find(d => d.ma === action.target && d.khiHuyet > 0)?.ma;
-    // Giữ nguyên luotAI của 0.3.6f: Khuynh tâm, trận pháp, Cuồng nộ và cuối lượt.
+    // Giữ nguyên luotAI của game: Khuynh tâm, trận pháp, Cuồng nộ và cuối lượt.
     u.keHoach = plan;
     u.yDinhMucTieu = target;
     const phase = original(s, u);

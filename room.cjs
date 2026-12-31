@@ -232,7 +232,7 @@ function room({ world, save, chatOptions, characters, engine }) {
   }
   function prepare(ws,s) {
     const old = world.records[s.life];
-    let data;
+    let data, migrated = false;
     if (s.draft) {
       const d = s.draft;
       data = engine.birth(d,world.id,s.life,spawn);
@@ -243,6 +243,7 @@ function room({ world, save, chatOptions, characters, engine }) {
       s.birth = old.birth;
       const loaded = characters.get(old.birth.seed);
       data = engine.upgrade(loaded);
+      migrated = data.run.version !== loaded.run.version;
       if (data === loaded) s.loaded = loaded;
       const r = data?.run, tag = r?.modData?.dong_tu?.multiplayer;
       if (!r || r.ketThuc || r.seed !== old.birth.seed || tag?.id !== world.id || tag.playerKey !== s.life || r.nhanVat.ten !== old.birth.name) {
@@ -251,8 +252,11 @@ function room({ world, save, chatOptions, characters, engine }) {
     }
     const game = s.game = engine.create();
     engine.activate(game);
-    // Bản 0.3.5l cũng dùng save 13. Dùng bộ nạp gốc để bổ sung dữ liệu và dấu mod mới đúng một lần.
-    if (!data.run.mods?.some(m => m.id === 'dao_lu_tuong_tro')) {
+    // prepareRun bỏ cả sự kiện và trận đang chơi nếu thiếu nội dung. Không ghi đè kiếp đó.
+    if (data.run.active && !game.env.content.encounters.has(data.run.active.id)) {
+      return ws.close(4011,'Host thiếu sự kiện. Kiểm tra game và mod. Đã giữ bản lưu.');
+    }
+    if (migrated || !data.run.mods?.some(m => m.id === 'dao_lu_tuong_tro')) {
       if (!game.prepareRun(data.run, false, data.meta)) return ws.close(4011,'Không chuyển được kiếp cũ. Đã giữ nguyên bản lưu.');
       delete s.loaded;
     }

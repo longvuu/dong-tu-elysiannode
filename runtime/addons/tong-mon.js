@@ -1,4 +1,4 @@
-// Tông Môn Mở Rộng · Đồng Tu · Vạn Kiếp Tu Tiên 0.3.6f
+// Tông Môn Mở Rộng · Đồng Tu · Vạn Kiếp Tu Tiên
 const ID = 'tong_mon_mo_rong';
 const DEFAULTS = { toc_do: 'vua', mo_rong: true, suc_chua: 'x100', tu_cap: '2', quyen_tong_chu: true };
 const VAULT_CAP = 1000;
