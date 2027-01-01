@@ -1,6 +1,6 @@
 # Đồng Tu · máy chủ ElysianNode
 
-Đồng Tu **3.6.14** cho **Vạn Kiếp Tu Tiên 0.3.7b**. Kho này chỉ dành cho máy chủ Node.js, nhánh mặc định `main`. [Bản người chơi và ghi công đầy đủ](https://github.com/longvuu/da-sac/tree/dong-tu) nằm ở kho riêng. **Cập nhật cả host và client 3.6.14**, dùng cùng bản game. Không cần tạo lại thế giới, tài khoản hoặc nhân vật.
+Đồng Tu **3.6.16** cho **Vạn Kiếp Tu Tiên 0.3.7c**. Kho này chỉ dành cho máy chủ Node.js, nhánh mặc định `main`. [Bản người chơi và ghi công đầy đủ](https://github.com/longvuu/da-sac/tree/dong-tu) nằm ở kho riêng. **Cập nhật cả host và client 3.6.16**, dùng cùng bản game. Không cần tạo lại thế giới, tài khoản hoặc nhân vật.
 
 ## Cài lần đầu
 
@@ -10,25 +10,25 @@
 
 Nếu log dừng ở /usr/local/lib/node_modules/ts-node/... với lỗi ts.sys.fileExists, launcher chưa chạy tới host. Đặt Startup command là **node index.js** và Main file là **index.js**. Gói host khóa typescript@5.9.3 để giữ tương thích với panel dùng ts-node; sau khi thay package.json và package-lock.json, chạy lại **npm ci --omit=dev** hoặc bật cài dependency khi khởi động. Không đổi dependency bằng npm audit fix --force để xử lý lỗi launcher.
 
-## Nâng host lên 3.6.14 bằng ZIP
+## Nâng host lên 3.6.16 bằng ZIP
 
-Chọn đúng một gói theo bản mod host đang chạy: **Dong-Tu-Elysian-3.6.13-len-3.6.14.zip** nếu đang ở 3.6.13; **Dong-Tu-Elysian-3.6.12-len-3.6.14.zip** nếu ở 3.6.12; **Dong-Tu-Elysian-3.6.11-len-3.6.14.zip** nếu ở 3.6.11. Các gói lần lượt có 9, 9 và 10 file mới hoặc thay đổi. Chủ dự án cung cấp riêng vì gói có runtime game.
+Chọn đúng một gói theo bản host: **Dong-Tu-Elysian-3.6.14-len-3.6.16.zip** (9 file); từ **3.6.13** hoặc **3.6.12** dùng gói tương ứng (10 file); từ **3.6.11** dùng **Dong-Tu-Elysian-3.6.11-len-3.6.16.zip** (11 file). Mỗi gói chỉ có file mới hoặc thay đổi. Chủ dự án cung cấp riêng vì gói có runtime game. Nếu client đang ở 3.6.15 thì host tương ứng vẫn là 3.6.14.
 
 1. Stop host trên Elysian và giữ bản sao lưu hiện có.
 2. Upload một gói phù hợp, giải nén gộp và ghi đè cạnh index.js. Giữ file ngoài ZIP; không thay hoặc xóa cả thư mục runtime/.
 3. Giữ admin.json, dữ liệu thế giới/nhân vật, mã thế giới, TLS và biến DT_DATA. Gói cập nhật không chứa các dữ liệu đó.
 4. Bật cài dependencies hoặc chạy npm ci --omit=dev sau khi cập nhật package.json/package-lock.json. Khởi động bằng node index.js; vẫn giữ TypeScript 5.9.3 tương thích launcher của panel.
-5. Log cần hiện **ĐỒNG TU 3.6.14 · Game 0.3.7b**. Host tạo bản sao thế giới và nhân vật tại **truoc-0.3.7b-…** trước khi chuyển.
-6. Người chơi dùng game **0.3.7b** và **Đồng Tu 3.6.14**, tải lại game rồi đăng nhập tài khoản cũ.
+5. Log cần hiện **ĐỒNG TU 3.6.16 · Game 0.3.7c**. Host tạo bản sao thế giới và nhân vật tại **truoc-0.3.7c-…** trước khi chuyển.
+6. Người chơi dùng game **0.3.7c** và **Đồng Tu 3.6.16**, tải lại game rồi đăng nhập tài khoản cũ.
 
-Bản này thêm đồng bộ lệnh Bảng tiếp tế mới; host kiểm tra mặt hàng, số lượng và kho thuộc quyền nhân vật rồi áp dụng luật giao hàng gốc. Giữ các bản sửa ngự linh, cơ duyên thủ vệ, tông môn xa, phòng tập, trợ chiến, mua bán và PvP.
+Bản này dùng runtime và dữ liệu gốc game 0.3.7c, build 2027-01-01T08:47:17Z-622842cf6. Giữ đồng bộ Bảng tiếp tế, ngự linh, cơ duyên thủ vệ, tông môn xa, phòng tập, trợ chiến, mua bán và PvP. Client 3.6.16 giữ bản vá chữ khi vào phòng host.
 ## Chuyển từ ZIP hoặc cập nhật
 
 Dừng máy chủ, sao lưu toàn bộ trước khi đổi. Không cài lại panel lên thư mục chứa bản lưu. Với host ZIP cũ, clone vào thư mục trống trước, chép lại **admin.json cũ**, `the-gioi-goc.json` và các bản dự phòng, `nhan-vat-goc/`, `ma-the-gioi-goc.json` và chứng chỉ TLS nếu có, rồi mới chạy lần đầu. Nếu đã đặt `DT_DATA`, giữ nguyên đường dẫn tới dữ liệu.
 
-**3.6.14 cần bộ runtime game 0.3.7b mới**. Chỉ Restart hoặc kéo mã Git không cập nhật được bộ game riêng. Dừng host, sao lưu, cập nhật mã máy chủ và gộp thư mục `runtime` từ gói game riêng 3.6.14 trước khi khởi động. Không thay `admin.json` cũ; không chép đè `the-gioi-goc.json`, `nhan-vat-goc/`, `ma-the-gioi-goc.json` hoặc chứng chỉ TLS. Không xóa cả thư mục `runtime`, không Reinstall Server.
+**3.6.16 cần bộ runtime game 0.3.7c mới**. Chỉ Restart hoặc kéo mã Git không cập nhật được bộ game riêng. Dừng host, sao lưu, cập nhật mã máy chủ và gộp thư mục `runtime` từ gói game riêng 3.6.16 trước khi khởi động. Không thay `admin.json` cũ; không chép đè `the-gioi-goc.json`, `nhan-vat-goc/`, `ma-the-gioi-goc.json` hoặc chứng chỉ TLS. Không xóa cả thư mục `runtime`, không Reinstall Server.
 
-Máy chủ hỗ trợ chuyển thế giới bản đồ gốc từ game 0.3.5/0.3.5l và 0.3.6–0.3.6h, 0.3.7 và 0.3.7a lên 0.3.7b. Trước khi chuyển, máy chủ sao lưu thế giới và nhân vật cũ vào `truoc-0.3.7b-…`, giữ tài khoản, mã thế giới và tiến độ. Bản lưu nhân vật được nâng cấp bằng bộ chuyển đổi của game khi đăng nhập. Bản đồ hoặc phiên bản không được hỗ trợ vẫn bị từ chối để tránh ghi sai dữ liệu. Dùng cùng phiên bản mod và game trên mọi thiết bị.
+Máy chủ hỗ trợ chuyển thế giới bản đồ gốc từ game 0.3.5/0.3.5l và 0.3.6–0.3.6h, 0.3.7, 0.3.7a và 0.3.7b lên 0.3.7c. Trước khi chuyển, máy chủ sao lưu thế giới và nhân vật cũ vào `truoc-0.3.7c-…`, giữ tài khoản, mã thế giới và tiến độ. Bản lưu nhân vật được nâng cấp bằng bộ chuyển đổi của game khi đăng nhập. Bản đồ hoặc phiên bản không được hỗ trợ vẫn bị từ chối để tránh ghi sai dữ liệu. Dùng cùng phiên bản mod và game trên mọi thiết bị.
 
 **Điện thoại:** game web HTTPS cần WSS. Dùng tên miền trỏ tới proxy TLS hỗ trợ WebSocket hoặc đặt `fullchain.pem` và `privkey.pem` trong thư mục dữ liệu rồi khởi động lại. Chia sẻ địa chỉ `wss://tên-miền:cổng` có chứng chỉ hợp lệ, không phải IP:cổng WS thường.
 
@@ -55,13 +55,13 @@ Nếu chỉ có panel thuê host, không có quyền đặt proxy/chứng chỉ 
 
 ## PvP và ngoại hình
 
-Người chơi mở **PvP trên bản đồ** trong Đồng Tu và mời đạo hữu cùng vị trí; cần bên kia đồng ý. Host xử lý các lượt trên bản sao chiến đấu, không ghi thiệt hại vào nhân vật thật hoặc tiêu hao vật phẩm, linh thạch. Không đồng thời giao dịch, trợ chiến, tự mua bán hoặc sẵn sàng đồng tu. Dùng host và client 3.6.14.
+Người chơi mở **PvP trên bản đồ** trong Đồng Tu và mời đạo hữu cùng vị trí; cần bên kia đồng ý. Host xử lý các lượt trên bản sao chiến đấu, không ghi thiệt hại vào nhân vật thật hoặc tiêu hao vật phẩm, linh thạch. Không đồng thời giao dịch, trợ chiến, tự mua bán hoặc sẵn sàng đồng tu. Dùng host và client 3.6.16.
 
 Ngoại hình được đổi qua **Sửa Tạo hình** trong Đồng Tu (hoặc **K → Tạo hình**) rồi **Lưu cho kiếp này** khi đã cài Chân Dung. Máy chủ chỉ nhận lựa chọn ngoại hình được hỗ trợ, kiểm tra và lưu trước khi xác nhận; không nhận chỉ số hoặc bản lưu nhân vật từ máy khách. Người chơi cần đợi xác nhận trước khi rời phòng hay đổi thiết bị. Bản client công khai không kèm mã hoặc hình ảnh Chân Dung; cài riêng [bản của Julytus](https://github.com/Julytus/Myriad-Fates-Mod/tree/chan-dung-tao-hinh) theo hướng dẫn tác giả trên từng thiết bị. Không đưa kho ảnh vào repository hoặc gói cập nhật host.
 
 ## Tự mua bán chênh lệch
 
-Mở **Đồng Tu → Tự mua bán** trong client 3.6.14. Máy chủ tìm tuyến mua rẻ/bán có lời giữa các tiệm theo giá và độ ngập chợ thực của game, điều khiển đi đường và mua/bán bằng các thao tác game rồi lưu sau mỗi thao tác. Chỉ bán lượng hàng auto vừa mua, giữ nguyên đồ có sẵn. Lãi ước tính được kiểm lại khi tới tiệm; nếu không thể bán không lỗ thì giữ hàng trong túi và dừng khi không còn nơi bán phù hợp.
+Mở **Đồng Tu → Tự mua bán** trong client 3.6.16. Máy chủ tìm tuyến mua rẻ/bán có lời giữa các tiệm theo giá và độ ngập chợ thực của game, điều khiển đi đường và mua/bán bằng các thao tác game rồi lưu sau mỗi thao tác. Chỉ bán lượng hàng auto vừa mua, giữ nguyên đồ có sẵn. Lãi ước tính được kiểm lại khi tới tiệm; nếu không thể bán không lỗ thì giữ hàng trong túi và dừng khi không còn nơi bán phù hợp.
 
 Chủ kế hoạch đặt vốn, tiền/thọ nguyên giữ lại, bán kính đi mua/bán, lãi tối thiểu, lượng hàng và số chuyến. Gặp biến cố cần lựa chọn, trận đánh, thao tác khác, giao dịch/trợ chiến hoặc mất kết nối thì dừng; không chạy offline hay tự bật lại sau khi khởi động host. Chi phí duy trì và rủi ro đi đường vẫn áp dụng. Đây là bản thay cho tự làm công bị hiểu nhầm ở các bản trước, không phát tiền hoặc tăng chỉ số.
 

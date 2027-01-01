@@ -7,7 +7,7 @@ import { allowedMod, commands, contextActions, familiarOnlyActions, familiarArgC
 let tt, mission, drafting;
 (window.tuTienMods ??= []).push({
   id: 'dong_tu',
-  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.14', author: 'longvuu',
+  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.16', author: 'longvuu',
   boot(api, mod) {
     tt = api;
     mission = missionCombat(api, mod);
