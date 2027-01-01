@@ -8,6 +8,8 @@
 2. Sau khi clone, giải nén **gói riêng của chủ host** `dong-tu-elysian-private.zip` ngay cạnh `index.js`. Cần thấy `admin.json` và `runtime/game.js`. Gộp nội dung `runtime` với thư mục có sẵn, không thay cả thư mục. Không chia sẻ ZIP này. Nếu thiếu gói riêng, máy chủ sẽ dừng và báo tên file thiếu.
 3. Bật cài dependencies của panel hoặc chạy `npm ci --omit=dev`. Khởi động bằng `node index.js` hoặc `npm start`. Server dùng `SERVER_PORT` của panel nếu không có `DT_PORT`. Qua Internet nên dùng WSS.
 
+Nếu log dừng ở /usr/local/lib/node_modules/ts-node/... với lỗi ts.sys.fileExists, launcher chưa chạy tới host. Đặt Startup command là **node index.js** và Main file là **index.js**. Gói host khóa typescript@5.9.3 để giữ tương thích với panel dùng ts-node; sau khi thay package.json và package-lock.json, chạy lại **npm ci --omit=dev** hoặc bật cài dependency khi khởi động. Không đổi dependency bằng npm audit fix --force để xử lý lỗi launcher.
+
 ## Nâng host 3.6.11 hoặc 3.6.12 lên 3.6.13 bằng ZIP
 
 Dùng gói do chủ dự án cung cấp riêng: **Dong-Tu-Elysian-3.6.11-len-3.6.13.zip** nếu đang ở 3.6.11, hoặc **Dong-Tu-Elysian-3.6.12-len-3.6.13.zip** nếu đã ở 3.6.12. Hai gói lần lượt chỉ có 10 và 9 file mới hoặc khác nội dung. Đây là gói cập nhật cho host đã cài; không đăng ZIP lên GitHub vì có runtime game riêng.
