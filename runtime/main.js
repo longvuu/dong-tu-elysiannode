@@ -7,7 +7,7 @@ import { allowedMod, commands, contextActions, familiarOnlyActions, familiarArgC
 let tt, mission, drafting;
 (window.tuTienMods ??= []).push({
   id: 'dong_tu',
-  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.13', author: 'longvuu',
+  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.14', author: 'longvuu',
   boot(api, mod) {
     tt = api;
     mission = missionCombat(api, mod);
@@ -450,6 +450,12 @@ function tendFields(game,before) {
 const counts = new Set(['useItem','usePendingItem','putInStorage','takeFromStorage','storeInSect','takeFromSect','discardItem','shopBuy','shopOrder','shopSell']);
 const amounts = new Set(['sectDonate','adminDeposit','adminWithdraw']);
 function validateCommand(name,args,r) {
+  if (name === 'deliverDemand' && (args.length < 4 || args.length > 5 ||
+      !Number.isSafeInteger(args[0]) || args[0] < 0 || args[0] > 1000 ||
+      typeof args[1] !== 'string' || !args[1].length || args[1].length > 200 ||
+      !Number.isSafeInteger(args[2]) || args[2] < 1 || args[2] > 1e12 ||
+      !core('world/demand_order').DEMAND_MODES.includes(args[3]) ||
+      args[4] != null && (typeof args[4] !== 'string' || !args[4].length || args[4].length > 200))) throw Error('Lựa chọn tiếp tế không hợp lệ.');
   if (name === 'startTraining' && (args.length !== 1 || !core('progress/training_room').isTrainingOptions(args[0]))) throw Error('Lựa chọn phòng tập không hợp lệ.');
   if (['restartTraining','stopTraining','closeTraining'].includes(name) && args.length) throw Error('Lệnh phòng tập không hợp lệ.');
   if (name === 'greetAll' && (args.length !== 1 || !Array.isArray(args[0]) || args[0].length > 1000 || !args[0].every(id => typeof id === 'string' && id.length <= 200))) throw Error('Lựa chọn chào hỏi không hợp lệ.');
@@ -568,7 +574,8 @@ export function act(game, name, args, group) {
       const { nam, dan } = args[0];
       if (!Number.isFinite(nam) || nam < 0 || nam > 2000 || !Array.isArray(dan) || dan.length > 2) throw Error('Lựa chọn bế quan không hợp lệ.');
     }
-    if (name === 'enterSeclusionAsync') game.enterSeclusion(args[0]);
+    if (name === 'deliverDemand') game.deliverDemand(...args.slice(0,4),args[4] ?? undefined);
+    else if (name === 'enterSeclusionAsync') game.enterSeclusion(args[0]);
     else game[name](...args);
   }
   tendFields(game,r);
