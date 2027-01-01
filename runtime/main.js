@@ -2,12 +2,12 @@ import './addons/linh-dien.js';
 import './addons/dao-lu.js';
 import './addons/tong-mon.js';
 import { missionCombat } from './mission.js';
-import { allowedMod, commands, contextActions } from './commands.js';
+import { allowedMod, commands, contextActions, familiarOnlyActions, familiarArgCount, ensureEncounter } from './commands.js';
 
 let tt, mission, drafting;
 (window.tuTienMods ??= []).push({
   id: 'dong_tu',
-  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.11', author: 'longvuu',
+  name: 'Đồng Tu · Bản đồ gốc', version: '3.6.13', author: 'longvuu',
   boot(api, mod) {
     tt = api;
     mission = missionCombat(api, mod);
@@ -387,7 +387,7 @@ export function incomeStep(game, job) {
 export function cultivate(game, level) {
   if (!ready(game.state.run)) return false;
   const start = game.state.run.nam;
-  game.act(ctx => core('kernel/effects').ngoiTuLuyen(ctx, 1, 1.1 + level * 0.05));
+  game.act(ctx => core('kernel/effects').sitCultivate(ctx, 1, 1.1 + level * 0.05));
   return Math.abs(game.state.run.nam - start - 1) < .001;
 }
 export function sync(game, world) {
@@ -396,9 +396,9 @@ export function sync(game, world) {
   const fog = core('world/suong');
   function reveal(run,slot) {
     const { x, y } = game.env.world.slot(slot);
-    if (!fog.daMo(run,x,y)) {
-      if (run.vungDaMo === r.vungDaMo) run.vungDaMo = r.vungDaMo.slice();
-      fog.moSuong(run,x,y,22,'rumor');
+    if (!fog.isRevealed(run,x,y)) {
+      if (run.vungDaMo === r.vungDaMo) run.vungDaMo = r.vungDaMo?.slice();
+      fog.revealFog(run,x,y,22,'rumor');
     }
   }
   function revealSites(run) {
@@ -425,10 +425,10 @@ export function sync(game, world) {
     const { id, slot } = world.event;
     const def = ctx.content.theCuc.get(id), affairs = core('world/the_gioi');
     Object.assign(old,{eventAt:world.eventAt,event:id,slot,created:false});
-    if (!active.some(e => e.id === id && e.slot === slot) && affairs.trongPhamVi(ctx,def,slot)) {
+    if (!active.some(e => e.id === id && e.slot === slot) && affairs.inScope(ctx,def,slot)) {
       // Lượt này đóng theo giờ máy chủ, không do một người bế quan nhanh hơn người khác.
       const end = run.nam + core('character/character').thoNguyenToiDa(run.nhanVat) + 1;
-      const e = affairs.batDauTheCuc(ctx,def,slot,run.nam,true,end);
+      const e = affairs.startWorldAffair(ctx,def,slot,run.nam,true,end);
       if (e) Object.assign(old,{created:true,start:e.tuNam,end:e.denNam});
     }
     reveal(run,slot);
@@ -450,6 +450,9 @@ function tendFields(game,before) {
 const counts = new Set(['useItem','usePendingItem','putInStorage','takeFromStorage','storeInSect','takeFromSect','discardItem','shopBuy','shopOrder','shopSell']);
 const amounts = new Set(['sectDonate','adminDeposit','adminWithdraw']);
 function validateCommand(name,args,r) {
+  if (name === 'startTraining' && (args.length !== 1 || !core('progress/training_room').isTrainingOptions(args[0]))) throw Error('Lựa chọn phòng tập không hợp lệ.');
+  if (['restartTraining','stopTraining','closeTraining'].includes(name) && args.length) throw Error('Lệnh phòng tập không hợp lệ.');
+  if (name === 'greetAll' && (args.length !== 1 || !Array.isArray(args[0]) || args[0].length > 1000 || !args[0].every(id => typeof id === 'string' && id.length <= 200))) throw Error('Lựa chọn chào hỏi không hợp lệ.');
   const qty = counts.has(name) ? args[1] : name === 'giftTo' ? args[2] : amounts.has(name) ? args[0] : undefined;
   if (qty !== undefined && (!Number.isSafeInteger(qty) || qty < 1 || qty > 1e12)) throw Error('Số lượng không hợp lệ.');
   if (name === 'resume' && !r.active?.waiting) throw Error('Không có lựa chọn đang chờ.');
@@ -519,6 +522,9 @@ function portraitAction(ctx, action, payload) {
     d.a = compact;
   }
 }
+export function hasEncounter(game, id) {
+  return ensureEncounter(tt,game.env.content,id);
+}
 export function act(game, name, args, group) {
   const r = game.state.run;
   if (!Array.isArray(args) || args.length > 10 || !r || r.ketThuc) throw Error('Lệnh không hợp lệ.');
@@ -536,12 +542,17 @@ export function act(game, name, args, group) {
     const [path, method, params] = args;
     if (!Object.hasOwn(contextActions,path) || !contextActions[path].split(' ').includes(method) || !Array.isArray(params)) throw Error('Lệnh ngoài danh sách.');
     game.act(ctx => {
-      const values = params.map(x => x?.petId ? core('familiar/familiar').findFamiliar(ctx.run.nhanVat,x.petId) : x);
-      if (path.startsWith('familiar/') && !['upgradeFamiliarCapacity','startRitual'].includes(method)) {
-        const count = ['swapFamiliar','devourKin','possessFamiliar'].includes(method) ? 2 : 1;
-        for (let i=0; i<count; i++) if (!params[i]?.petId || !values[i]) throw Error('Linh vật không thuộc nhân vật.');
+      const count = path.startsWith('familiar/') ? familiarArgCount(method) : 0;
+      const values = params.slice();
+      for (let i=0; i<count; i++) {
+        const ref = params[i];
+        if (!ref || typeof ref.petId !== 'string' || Object.keys(ref).length !== 1) throw Error('Linh vật không thuộc nhân vật.');
+        values[i] = core('familiar/familiar').findFamiliar(ctx.run.nhanVat,ref.petId);
+        if (!values[i]) throw Error('Linh vật không thuộc nhân vật.');
       }
-      core(path)[method](ctx,...values);
+      const result = core(path)[method](...(familiarOnlyActions.has(method) ? values : [ctx,...values]));
+      const error = typeof result === 'string' ? result : result?.error;
+      if (error) throw new (core('kernel/context').PlayerError)(error);
       return 'khong_tick';
     });
   } else {

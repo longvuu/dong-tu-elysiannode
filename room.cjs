@@ -253,7 +253,7 @@ function room({ world, save, chatOptions, characters, engine }) {
     const game = s.game = engine.create();
     engine.activate(game);
     // prepareRun bỏ cả sự kiện và trận đang chơi nếu thiếu nội dung. Không ghi đè kiếp đó.
-    if (data.run.active && !game.env.content.encounters.has(data.run.active.id)) {
+    if (data.run.active && !engine.hasEncounter(game,data.run.active.id)) {
       return ws.close(4011,'Host thiếu sự kiện. Kiểm tra game và mod. Đã giữ bản lưu.');
     }
     if (migrated || !data.run.mods?.some(m => m.id === 'dao_lu_tuong_tro')) {

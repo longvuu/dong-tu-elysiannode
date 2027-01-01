@@ -25,7 +25,7 @@ adminCommission adminCollectCommission buyShelf consign takeConsigned forceSale 
 reclaimCargo sendReclaim adminAbdicate adminRecruit adminDeclareWar adminRally claimGrandWarReward adminDemandSubmission adminSendEnvoy adminSetTribute
 adminGiftVassal adminReleaseVassal adminCutAlliance adminBetroth adminRenounceMarriage adminInviteGuest adminSetGuestPay adminDismissGuest adminRebuildCamp adminSetCrown
 adminResign adminSuePeace adminPlot adminWarSpoils adminTakeWarLoot adminCloseWarLoot adminOpenFestival adminExpel invitePerson closeGateEnding
-finishRealmTale stepThroughGate setLootSkipKind adminBreakAway`.split(/\s+/));
+finishRealmTale stepThroughGate setLootSkipKind adminBreakAway startTraining restartTraining stopTraining closeTraining greetAll`.split(/\s+/));
 const actions = new Map([
   ['chan_dung', new Set(['chon','giu'])],
   ['linh_dien_quan_gia', new Set(['roll','thue','dat_ds','gia_han','duoi'])],
@@ -42,11 +42,24 @@ export const contextActions = {
   'progress/contest': 'contestPick contestQuick contestWithdraw contestDirect contestWatch contestFinishWatch contestConcede closeContest',
   'progress/natal_act': 'refineNatalAct ascendNatalAct temperNatalAct releaseNatalAct mendNatalAct engraveNatalAct unengraveNatalAct devourNatalAct',
   'familiar/slots': 'equipFamiliar swapFamiliar unequipFamiliar',
-  'familiar/familiar': 'releaseFamiliar', 'familiar/burial': 'buryFamiliar digFamiliar',
+  'familiar/familiar': 'releaseFamiliar treatFamiliar renameFamiliar', 'familiar/burial': 'buryFamiliar digFamiliar',
   'familiar/growth': 'feedFamiliar feedSwarmStones evolveFamiliar', 'familiar/ritual': 'startRitual',
-  'familiar/capacity': 'upgradeFamiliarCapacity', 'familiar/parts': 'attachPart detachPart',
-  'familiar/pet': 'interactPet feedPet', 'familiar/refine': 'feedRefine purgeBadPassive',
+  'familiar/capacity': 'upgradeFamiliarCapacity', 'familiar/parts': 'attachPart detachPart craftPart',
+  'familiar/pet': 'interactPet feedPet toggleBeastForm setBondTrait', 'familiar/refine': 'feedRefine purgeBadPassive',
   'familiar/swarmKin': 'devourKin crownSwarm', 'familiar/grudge': 'refineGrudge',
   'familiar/possess': 'possessFamiliar releasePossess', 'familiar/transform': 'transformPet',
-  'familiar/awaken': 'rerollInsight skipInsight chooseInsight installTalisman removeTalisman',
+  'familiar/awaken': 'rerollInsight skipInsight chooseInsight replaceFamiliarThing installTalisman removeTalisman devourFamiliar devourWeapon forgetSkillSlot',
+  'familiar/tribe': 'chooseTribeGift',
 };
+// Một số nút sửa trực tiếp linh vật, không nhận Context ở tham số đầu.
+export const familiarOnlyActions = new Set(['renameFamiliar','toggleBeastForm','setBondTrait','skipInsight','forgetSkillSlot']);
+export function familiarArgCount(method) {
+  if (['upgradeFamiliarCapacity','startRitual','craftPart','chooseTribeGift'].includes(method)) return 0;
+  return ['swapFamiliar','devourKin','possessFamiliar','devourFamiliar'].includes(method) ? 2 : 1;
+}
+// Sự kiện thủ vệ được game dựng khi mở cơ duyên, chưa có trong content mới khởi động.
+export function ensureEncounter(tt, content, id) {
+  const opportunity = tt.core['realm_trip/opportunity'];
+  if (!content.encounters.has(id) && id === opportunity?.REALM_GUARD_EVENT) opportunity.guardEvent({content});
+  return content.encounters.has(id);
+}
