@@ -25,7 +25,7 @@ adminCommission adminCollectCommission buyShelf consign takeConsigned forceSale 
 reclaimCargo sendReclaim adminAbdicate adminRecruit adminDeclareWar adminRally claimGrandWarReward adminDemandSubmission adminSendEnvoy adminSetTribute
 adminGiftVassal adminReleaseVassal adminCutAlliance adminBetroth adminRenounceMarriage adminInviteGuest adminSetGuestPay adminDismissGuest adminRebuildCamp adminSetCrown
 adminResign adminSuePeace adminPlot adminWarSpoils adminTakeWarLoot adminCloseWarLoot adminOpenFestival adminExpel invitePerson closeGateEnding
-finishRealmTale stepThroughGate setLootSkipKind adminBreakAway startTraining restartTraining stopTraining closeTraining greetAll deliverDemand`.split(/\s+/));
+finishRealmTale stepThroughGate setLootSkipKind adminBreakAway startTraining restartTraining stopTraining closeTraining greetAll deliverDemand quickPlacePiece openPrep closePrep callHelpers`.split(/\s+/));
 const actions = new Map([
   ['chan_dung', new Set(['chon','giu'])],
   ['linh_dien_quan_gia', new Set(['roll','thue','dat_ds','gia_han','duoi'])],
